@@ -24,8 +24,16 @@
   .live-note a { color: #2563eb; text-decoration: none; }
   .live-note a:hover { text-decoration: underline; }
 
-  .btn-clear { margin-left: auto; padding: 4px 12px; border-radius: 6px; border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; cursor: pointer; font-size: 12px; font-weight: 600; transition: 0.15s; }
+  .btn-clear { padding: 4px 12px; border-radius: 6px; border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; cursor: pointer; font-size: 12px; font-weight: 600; transition: 0.15s; }
   .btn-clear:hover { background: #fee2e2; }
+  
+  .btn-toggle { padding: 4px 12px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f1f5f9; color: #475569; cursor: pointer; font-size: 12px; font-weight: 600; transition: 0.15s; }
+  .btn-toggle:hover { background: #e2e8f0; }
+
+  .fd-size-group { display: inline-flex; gap: 2px; background: #f1f5f9; padding: 2px; border-radius: 6px; }
+  .fd-size-btn { border: none; background: transparent; padding: 4px 10px; border-radius: 4px; font-size: 12px; color: #475569; font-weight: 600; cursor: pointer; transition: .15s; }
+  .fd-size-btn:hover { background: #e2e8f0; }
+  .fd-size-btn.active { background: #2563eb; color: #fff; box-shadow: 0 1px 2px rgba(37,99,235,.4); }
 
   /* 调整左右比例，右侧固定宽度给走势图，拉伸对齐 */
   .data-grid { display: grid; grid-template-columns: minmax(0,1fr) 460px; gap: 16px; align-items: stretch; }
@@ -147,7 +155,15 @@
   <div class="card">
     <div class="card-title">
       开奖数据 <span style="font-size:12px; color:#1d4ed8; background:#dbeafe; border-radius:20px; padding:2px 10px; margin-left:6px;">降序排列 · 最新在上</span>
-      <button class="btn-clear" onclick="clearAllData()">🗑️ 清空数据</button>
+      <div style="margin-left: auto; display: flex; gap: 8px; align-items: center;">
+        <div class="fd-size-group" id="fdSizeGroup">
+          <button class="fd-size-btn" data-scale="0.7" onclick="setFdScale(0.7)">小</button>
+          <button class="fd-size-btn" data-scale="0.85" onclick="setFdScale(0.85)">中</button>
+          <button class="fd-size-btn active" data-scale="1" onclick="setFdScale(1)">大</button>
+        </div>
+        <button class="btn-toggle" id="toggleViewBtn" onclick="toggleShowAll()">显示全部</button>
+        <button class="btn-clear" onclick="clearAllData()">🗑️ 清空数据</button>
+      </div>
     </div>
 
     <div class="data-grid">
@@ -344,6 +360,9 @@ const LS_KEY = 'pk10_input_v1';
 const SOUND_KEY = 'pk10_sound_enabled';
 const HISTORY_PAGES_KEY = 'pk10_history_pages_v1';
 const POS_NOTE_KEY = 'pk10_pos_note_v1';
+const DISPLAY_COUNT_KEY = 'pk10_show_all_v1';
+const FD_SIZE_KEY = 'pk10_fd_size_v1';
+const DEFAULT_DISPLAY_COUNT = 15;
 
 const HIT_MISS_LIMIT_KEY = 'pk10_hit_miss_limit_v1';
 const TREND_LIMIT_KEY = 'pk10_trend_limit_v1';
@@ -360,8 +379,10 @@ let saveTimer = null;
 
 let fullData = []; 
 let filteredData = []; 
-let fdScale = 1;
 let currentSelectedPos = 1; 
+
+let showAllRecords = false;
+let fdScale = 1;
 
 let hitMissTrendLimit = 50;
 let trendLimit = 50;
@@ -449,6 +470,34 @@ document.addEventListener('visibilitychange', () => {
 /* ================= 备注保存 ================= */
 function savePosNote(val) {
   try { localStorage.setItem(POS_NOTE_KEY, val); } catch(e) {}
+}
+
+/* ================= 显示控制 ================= */
+function toggleShowAll() {
+  showAllRecords = !showAllRecords;
+  try { localStorage.setItem(DISPLAY_COUNT_KEY, showAllRecords ? 'true' : 'false'); } catch (e) {}
+  updateToggleButtonText();
+  if (fullData.length) rewriteTextareaDesc();
+}
+
+function updateToggleButtonText() {
+  const btn = document.getElementById('toggleViewBtn');
+  if (!btn) return;
+  btn.textContent = showAllRecords ? `仅显示最新${DEFAULT_DISPLAY_COUNT}期` : `显示全部`;
+}
+
+function applyFdScale() {
+  const wrap = document.getElementById('inputWrapper');
+  if (wrap) wrap.style.setProperty('--fd-font-scale', fdScale);
+  document.querySelectorAll('#fdSizeGroup .fd-size-btn').forEach(b => {
+    b.classList.toggle('active', parseFloat(b.dataset.scale) === fdScale);
+  });
+}
+
+function setFdScale(scale) {
+  fdScale = scale;
+  try { localStorage.setItem(FD_SIZE_KEY, String(fdScale)); } catch (e) {}
+  applyFdScale();
 }
 
 /* ================= 数据抓取（融合 SC2101 代理池方案） ================= */
@@ -566,13 +615,11 @@ async function fetchLatest(isManual = false) {
   if (fetching) return;
   fetching = true;
   
-  // 只有手动点击“立即获取”才显示“获取中...”
   if (isManual) {
     setFetchStatus('获取中...');
   }
 
   try {
-    // 自动刷新时传入 silent=true，避免网络请求过程改变界面文字
     const records = await fetchPageFromAPI(1, 50, !isManual);
     if (!records.length) throw new Error('未解析到有效数据');
 
@@ -591,13 +638,11 @@ async function fetchLatest(isManual = false) {
         setFetchStatus(`✓ 已是最新 ${latestIssue}`);
         userDirty = false;
       }
-      // 自动刷新无新数据时，彻底静默，不改界面
       return;
     }
 
     fullData = sortAsc(Array.from(map.values()));
     
-    // 有新数据才更新状态
     setFetchStatus(`✓ 新增 ${newCount} 期（最新 ${latestIssue}，共 ${fullData.length} 期）`);
 
     if (isManual || !userDirty) rewriteTextareaDesc();
@@ -605,7 +650,6 @@ async function fetchLatest(isManual = false) {
     notifyNewData();
     if (isManual) userDirty = false;
   } catch (e) {
-    // 自动刷新出错时，只在状态栏不是错误状态时更新一次，避免频繁闪红
     if (isManual) {
       setFetchStatus('获取失败: ' + e.message, true);
     } else {
@@ -789,7 +833,8 @@ function schedulePersistTextarea() {
 
 function rewriteTextareaDesc() {
   const arr = fullData.slice().reverse();
-  const text = arr.map(r => r.issue + SEPARATOR + r.nums).join('\n');
+  const show = showAllRecords ? arr : arr.slice(0, DEFAULT_DISPLAY_COUNT);
+  const text = show.map(r => r.issue + SEPARATOR + r.nums).join('\n');
   const ta = document.getElementById('input');
   if (ta) ta.value = text;
   renderColoredDisplay();
@@ -1364,14 +1409,21 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 恢复备注设置
+  // 恢复备注、显示控制、字号设置
   try {
     const savedNote = localStorage.getItem(POS_NOTE_KEY);
     const noteInput = document.getElementById('posNoteInput');
-    if (savedNote && noteInput) {
-      noteInput.value = savedNote;
-    }
+    if (savedNote && noteInput) noteInput.value = savedNote;
+
+    const savedShowAll = localStorage.getItem(DISPLAY_COUNT_KEY);
+    if (savedShowAll !== null) showAllRecords = savedShowAll === 'true';
+    
+    const savedFdScale = localStorage.getItem(FD_SIZE_KEY);
+    if (savedFdScale) fdScale = parseFloat(savedFdScale);
   } catch (e) {}
+  
+  updateToggleButtonText();
+  applyFdScale();
 
   // 恢复走势图设置
   try {
