@@ -326,8 +326,8 @@
           <button class="ref-btn" data-digit="9"><span class="ref-name">9</span></button>
           <button class="ref-btn" data-digit="0"><span class="ref-name">10</span></button>
           
-          <!-- 推荐按钮移动到这里 -->
-          <button class="auto-btn btn-stable" style="margin-left: 8px; padding: 0 16px; height: 46px; font-size: 13px; display: inline-flex; align-items: center; justify-content: center;" onclick="autoFindMinMissCombo('max')">🛡️ 推荐</button>
+          <button class="auto-btn btn-stable" style="margin-left: 8px; padding: 0 12px; height: 46px; font-size: 13px; display: inline-flex; align-items: center; justify-content: center;" onclick="autoFindMinMissCombo(5)">🛡️ 推荐5码</button>
+          <button class="auto-btn btn-stable" style="margin-left: 4px; padding: 0 12px; height: 46px; font-size: 13px; display: inline-flex; align-items: center; justify-content: center;" onclick="autoFindMinMissCombo(6)">🛡️ 推荐6码</button>
         </div>
       </div>
     </div>
@@ -1035,7 +1035,16 @@ function resetIssueRange() {
 }
 
 /* ================= 自动寻找历史最大连错最少的组合 ================= */
-function autoFindMinMissCombo(mode) {
+function getCombinations(arr, k) {
+  if (k === 0) return [[]];
+  if (arr.length < k) return [];
+  const [first, ...rest] = arr;
+  const withFirst = getCombinations(rest, k - 1).map(comb => [first, ...comb]);
+  const withoutFirst = getCombinations(rest, k);
+  return [...withFirst, ...withoutFirst];
+}
+
+function autoFindMinMissCombo(count = 5) {
   if (!filteredData || filteredData.length === 0) {
     showToast('暂无数据，请先输入或获取开奖数据');
     return;
@@ -1043,37 +1052,29 @@ function autoFindMinMissCombo(mode) {
   
   const targetPos = currentSelectedPos;
   const digits = ['1','2','3','4','5','6','7','8','9','0'];
+  const allCombos = getCombinations(digits, count);
   let bestCombo = [];
   let bestStats = null;
   
-  for (let i = 0; i < 10; i++) {
-    for (let j = i+1; j < 10; j++) {
-      for (let k = j+1; k < 10; k++) {
-        for (let l = k+1; l < 10; l++) {
-          for (let m = l+1; m < 10; m++) {
-            const combo = [digits[i], digits[j], digits[k], digits[l], digits[m]];
-            const set = new Set(combo);
-            const stats = computeComboMiss(filteredData, targetPos, set);
-            
-            if (!bestStats) {
-              bestStats = stats;
-              bestCombo = combo;
-            } else {
-              let isBetter = false;
-              if (stats.maxMiss < bestStats.maxMiss) isBetter = true;
-              else if (stats.maxMiss === bestStats.maxMiss) {
-                if (parseFloat(stats.avgMiss) < parseFloat(bestStats.avgMiss)) isBetter = true;
-                else if (parseFloat(stats.avgMiss) === parseFloat(bestStats.avgMiss)) {
-                  if (stats.currentMiss < bestStats.currentMiss) isBetter = true;
-                }
-              }
-              if (isBetter) {
-                bestStats = stats;
-                bestCombo = combo;
-              }
-            }
-          }
+  for (const combo of allCombos) {
+    const set = new Set(combo);
+    const stats = computeComboMiss(filteredData, targetPos, set);
+    
+    if (!bestStats) {
+      bestStats = stats;
+      bestCombo = combo;
+    } else {
+      let isBetter = false;
+      if (stats.maxMiss < bestStats.maxMiss) isBetter = true;
+      else if (stats.maxMiss === bestStats.maxMiss) {
+        if (parseFloat(stats.avgMiss) < parseFloat(bestStats.avgMiss)) isBetter = true;
+        else if (parseFloat(stats.avgMiss) === parseFloat(bestStats.avgMiss)) {
+          if (stats.currentMiss < bestStats.currentMiss) isBetter = true;
         }
+      }
+      if (isBetter) {
+        bestStats = stats;
+        bestCombo = combo;
       }
     }
   }
@@ -1086,7 +1087,7 @@ function autoFindMinMissCombo(mode) {
   renderMissStats(filteredData);
   
   const comboStr = bestCombo.map(d => d === '0' ? '10' : d).join(', ');
-  showToast(`找到历史连错最少的组合：${comboStr}，最大遗漏 ${bestStats.maxMiss} 期`);
+  showToast(`找到历史连错最少的${count}码组合：${comboStr}，最大遗漏 ${bestStats.maxMiss} 期`);
 }
 
 /* ================= 渲染：组合遗漏统计 ================= */
