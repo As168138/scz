@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4码打狗法 - 组合遗漏统计</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; background: #eef2f7; color: #1f2937; padding: 20px; line-height: 1.6; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; color: #0f172a; }
+  .sub { font-size: 13px; color: #64748b; margin-bottom: 18px; }
+  .card { background: #fff; border-radius: 14px; box-shadow: 0 2px 12px rgba(15,23,42,.07); padding: 18px; margin-bottom: 16px; }
+  .card-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: #0f172a; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card-title::before { content: ""; width: 4px; height: 16px; background: #2563eb; border-radius: 2px; }
+  .card-title .live-dot { width: 8px; height: 8px; background: #ef4444; border-radius: 50%; margin-left: 4px; animation: pulse 1.4s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:.35;transform:scale(.8);} }
+  
+  /* 开奖直播与提示 */
+  .live-box { background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+  .live-box iframe { display: block; width: 100%; border: 0; background: #fff; }
+  .live-note { font-size: 12px; color: #64748b; margin-top: 8px; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  .live-note a { color: #2563eb; text-decoration: none; }
+  .live-note a:hover { text-decoration: underline; }
+
+  .btn-clear { margin-left: auto; padding: 4px 12px; border-radius: 6px; border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; cursor: pointer; font-size: 12px; font-weight: 600; transition: 0.15s; }
+  .btn-clear:hover { background: #fee2e2; }
+
+  /* 调整左右比例，右侧固定宽度给走势图，拉伸对齐 */
+  .data-grid { display: grid; grid-template-columns: minmax(0,1fr) 460px; gap: 16px; align-items: stretch; }
+  @media (max-width: 960px) { .data-grid { grid-template-columns: 1fr; } }
+  .data-left { display: flex; flex-direction: column; min-width: 0; }
+  .data-right { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  /* 左侧开奖数据框改为 flex:1，自动撑满高度 */
+  .input-wrapper { position: relative; flex: 1; min-height: 400px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; transition: border-color .15s, background .15s; overflow: hidden; --fd-font-scale: 1; }
+  .input-wrapper:focus-within { border-color: #2563eb; background: #fff; }
+  .input-wrapper .colored-display { position: absolute; inset: 0; z-index: 1; padding: 16px 18px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: calc(18px * var(--fd-font-scale, 1)); line-height: 2.0; color: #1f2937; white-space: pre; overflow: hidden; pointer-events: none; user-select: none; }
+  .input-wrapper .colored-display .num { display: inline-flex; align-items: center; justify-content: center; width: 1.75em; height: 1.6em; padding: 0; margin: 0 3px; border-radius: 5px; font-weight: 800; font-size: 0.95em; line-height: 1; vertical-align: middle; box-shadow: 0 1px 2px rgba(0,0,0,.18); letter-spacing: 0; flex: 0 0 auto; }
+  .input-wrapper textarea { position: relative; z-index: 2; width: 100%; height: 100%; padding: 16px 18px; border: none; background: transparent; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: calc(18px * var(--fd-font-scale, 1)); line-height: 2.0; resize: none; outline: none; color: transparent; caret-color: #1f2937; white-space: pre; overflow: auto; scrollbar-gutter: stable; display: block; }
+  .input-wrapper textarea::placeholder { color: #94a3b8; font-weight: normal; font-size: 14px; }
+  .input-wrapper textarea::selection { background: #bfdbfe; color: transparent; }
+
+  .auto-fetch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; font-size: 13px; }
+  .auto-fetch-bar .af-title { font-weight: 700; color: #0369a1; display: flex; align-items: center; gap: 6px; }
+  .auto-fetch-bar label { display: flex; align-items: center; gap: 4px; color: #475569; }
+  .auto-fetch-bar select { padding: 4px 6px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px; background: #fff; outline: none; }
+  .auto-fetch-bar button { border: none; border-radius: 7px; padding: 6px 14px; font-weight: 600; cursor: pointer; font-size: 13px; font-family: inherit; transition: .15s; }
+  .auto-fetch-bar .btn-fetch { background: #0284c7; color: #fff; }
+  .auto-fetch-bar .btn-fetch:hover { background: #0369a1; }
+  .auto-fetch-bar .btn-history { background: #e0f2fe; color: #0369a1; }
+  .auto-fetch-bar .btn-history:hover { background: #bae6fd; }
+  .auto-fetch-bar .btn-history:disabled { opacity: .55; cursor: not-allowed; }
+  .auto-fetch-bar .fetch-status { color: #64748b; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; margin-left: auto; max-width: 100%; }
+  .sound-toggle { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+  .sound-toggle input { cursor: pointer; }
+
+  /* 右侧紧凑卡片 */
+  .mini-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .mini-card-title { font-size: 13px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: space-between;}
+  .mini-card-title-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  
+  .trend-scroll { overflow-x: auto; overflow-y: hidden; border: 1px solid #f1f5f9; border-radius: 8px; background: #f8fafc; padding: 4px 4px; scrollbar-width: thin; }
+  .trend-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+  .trend-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  .trend-cols { display: flex; align-items: flex-start; gap: 0; min-height: 80px; }
+  .trend-col { flex: 0 0 auto; width: 24px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 2px 0; border-right: 1px solid #e2e8f0; }
+  .trend-col:last-child { border-right: none; }
+  .trend-col .tx { display: block; font-size: 13px; font-weight: 700; line-height: 1.1; padding: 1px 0; font-family: inherit; white-space: nowrap; user-select: none; }
+  
+  .trend-col .tx.big   { color: #ef4444; }
+  .trend-col .tx.small { color: #334155; }
+  .trend-col .tx.odd   { color: #ef4444; } 
+  .trend-col .tx.even  { color: #2563eb; }
+  .trend-col .tx.hit   { color: #10b981; } 
+  .trend-col .tx.miss  { color: #ef4444; }
+
+  .trend-pos-group { display: inline-flex; gap: 2px; background: #f1f5f9; padding: 2px; border-radius: 6px; flex-wrap: wrap; }
+  .trend-pos-btn { border: none; background: transparent; min-width: 22px; height: 20px; padding: 0 4px; border-radius: 4px; font-size: 11px; color: #475569; font-weight: 600; cursor: pointer; font-family: inherit; transition: .15s; display: inline-flex; align-items: center; justify-content: center; }
+  .trend-pos-btn:hover { background: #e2e8f0; }
+  .trend-pos-btn.active { background: #2563eb; color: #fff; box-shadow: 0 1px 2px rgba(37,99,235,.4); }
+
+  .trend-limit-btn { border: 1px solid #cbd5e1; background: #f8fafc; color: #475569; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: .15s; }
+  .trend-limit-btn:hover { background: #e2e8f0; border-color: #94a3b8; }
+  .trend-limit-btn.all-on { background: #2563eb; border-color: #2563eb; color: #fff; }
+
+  /* 位置按钮及状态样式 */
+  .ref-group { display: flex; flex-wrap: wrap; gap: 6px; background: #f1f5f9; padding: 6px; border-radius: 10px; }
+  .ref-btn { background: transparent; border: none; padding: 6px 10px; border-radius: 7px; font-size: 13px; color: #475569; cursor: pointer; transition: .15s; font-family: inherit; font-weight: 500; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 54px; }
+  .ref-btn:hover { background: #e2e8f0; }
+  .ref-btn.active { background: #e2e8f0; color: #0f172a; font-weight: 700; box-shadow: inset 0 1px 3px rgba(0,0,0,0.05); }
+  .ref-name { font-size: 13px; line-height: 1.2; }
+  
+  .ref-status { font-size: 11px; line-height: 1.2; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+  .status-hit { background: #d1fae5; color: #059669; }
+  .status-miss { background: #fee2e2; color: #dc2626; }
+  .status-empty { background: transparent; color: transparent; padding: 2px 0; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 16px; }
+  .stat { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 11px; padding: 12px 14px; }
+  .stat .label { font-size: 12px; color: #64748b; margin-bottom: 2px; }
+  .stat .value { font-size: 22px; font-weight: 700; color: #0f172a; }
+  .stat .value.red { color: #dc2626; }
+  .stat .value.blue { color: #2563eb; }
+  .stat .value.green { color: #059669; }
+
+  .toast { position: fixed; right: 24px; bottom: 24px; padding: 12px 20px; background: #0f172a; color: #fff; border-radius: 10px; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.25); z-index: 9999; animation: toast-in .3s ease-out; pointer-events: none; max-width: 380px; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  .range-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; background: #f8fafc; padding: 10px 14px; border-radius: 10px; border: 1px solid #e2e8f0; }
+  .range-bar input { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; outline: none; }
+  .range-bar input[type="text"] { width: 110px; }
+  .range-bar input[type="number"] { width: 70px; }
+  .range-bar input:focus { border-color: #2563eb; }
+  .range-bar .btn-apply { padding: 6px 14px; border: none; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
+  .range-bar .btn-reset { padding: 6px 14px; border: none; border-radius: 6px; background: #e2e8f0; color: #334155; font-weight: 600; cursor: pointer; font-size: 13px; }
+  .range-bar .btn-apply:hover { background: #1d4ed8; }
+  .range-bar .btn-reset:hover { background: #cbd5e1; }
+
+  .auto-btn { padding: 6px 14px; border-radius: 7px; font-weight: 600; cursor: pointer; font-size: 13px; transition: 0.15s; }
+  .auto-btn:hover { opacity: 0.8; }
+  .btn-stable { border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>4码打狗法 - 组合遗漏统计</h1>
+  <div class="sub">数据源：api68 · 实时直播 + 自动获取 · 任意位置任意号码组合的遗漏分析</div>
+
+  <!-- 开奖直播 -->
+  <div class="card">
+    <div class="card-title">开奖直播 <span class="live-dot"></span></div>
+    <div class="live-box">
+      <iframe scrolling="no" width="100%" height="46px" frameborder="0"
+              src="http://kj.16891836.com/view/pk10.html?1?10037?null?d?1688455.com"
+              referrerpolicy="no-referrer"></iframe>
+    </div>
+    <div class="live-note">
+      <a href="http://kj.16891836.com/view/pk10.html?1?10037?null?d?1688455.com"
+         target="_blank" rel="noopener">在新窗口打开 ↗</a>
+    </div>
+  </div>
+
+  <!-- 开奖数据 -->
+  <div class="card">
+    <div class="card-title">
+      开奖数据 <span style="font-size:12px; color:#1d4ed8; background:#dbeafe; border-radius:20px; padding:2px 10px; margin-left:6px;">降序排列 · 最新在上</span>
+      <button class="btn-clear" onclick="clearAllData()">🗑️ 清空数据</button>
+    </div>
+
+    <div class="data-grid">
+      <!-- 左侧输入区 -->
+      <div class="data-left">
+        <div class="input-wrapper" id="inputWrapper">
+          <div class="colored-display" id="coloredDisplay"></div>
+          <textarea id="input" placeholder="每行一条，格式：期号 + 号码
+最新数据在最上面，往下是历史数据。"></textarea>
+        </div>
+      </div>
+
+      <!-- 右侧工具栏及走势图 -->
+      <div class="data-right">
+        <div class="auto-fetch-bar">
+          <span class="af-title">🔄 自动获取</span>
+          <label><input type="checkbox" id="autoFetchEnabled" checked> 自动刷新</label>
+          <label>间隔
+            <select id="fetchInterval">
+              <option value="3">3秒</option>
+              <option value="5">5秒</option>
+              <option value="10" selected>10秒</option>
+              <option value="30">30秒</option>
+              <option value="80">80秒</option>
+            </select>
+          </label>
+          <label class="sound-toggle" title="获取到新开奖数据时播放提示音">
+            <input type="checkbox" id="soundEnabled" checked> 🔔 声音提示
+          </label>
+          <button class="btn-fetch" onclick="fetchLatest(true)">立即获取</button>
+
+          <label>历史
+            <select id="historyPages">
+              <option value="1">1 页</option>
+              <option value="2" selected>2 页</option>
+              <option value="5">5 页</option>
+              <option value="10">10 页</option>
+              <option value="all">全部</option>
+            </select>
+          </label>
+          <button class="btn-history" id="btnHistory" onclick="onClickFetchHistory()">拉取历史</button>
+
+          <span class="fetch-status" id="fetchStatus">—</span>
+        </div>
+
+        <!-- 投注中错图 -->
+        <div class="mini-card">
+          <div class="mini-card-title">
+            <div class="mini-card-title-left">
+              <span>📊 投注中错图</span>
+            </div>
+            <button class="trend-limit-btn" id="hitMissTrendLimitBtn" onclick="toggleHitMissTrendLimit()">50期</button>
+          </div>
+          <div class="trend-scroll">
+            <div class="trend-cols" id="hitMissTrendCols"></div>
+          </div>
+        </div>
+
+        <!-- 大小走势 -->
+        <div class="mini-card">
+          <div class="mini-card-title">
+            <div class="mini-card-title-left">
+              <span>大小走势</span>
+              <button class="trend-limit-btn" id="trendAutoBtn" title="让走势位置自动跟随投注位">跟随</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="trend-pos-group" id="trendPosGroup">
+                <button class="trend-pos-btn active" data-pos="1">一</button>
+                <button class="trend-pos-btn" data-pos="2">二</button>
+                <button class="trend-pos-btn" data-pos="3">三</button>
+                <button class="trend-pos-btn" data-pos="4">四</button>
+                <button class="trend-pos-btn" data-pos="5">五</button>
+                <button class="trend-pos-btn" data-pos="6">六</button>
+                <button class="trend-pos-btn" data-pos="7">七</button>
+                <button class="trend-pos-btn" data-pos="8">八</button>
+                <button class="trend-pos-btn" data-pos="9">九</button>
+                <button class="trend-pos-btn" data-pos="10">十</button>
+              </span>
+              <button class="trend-limit-btn" id="trendLimitBtn">50期</button>
+            </div>
+          </div>
+          <div class="trend-scroll">
+            <div class="trend-cols" id="trendCols"></div>
+          </div>
+        </div>
+
+        <!-- 单双走势 -->
+        <div class="mini-card">
+          <div class="mini-card-title">
+            <div class="mini-card-title-left">
+              <span>单双走势</span>
+              <button class="trend-limit-btn" id="parityTrendAutoBtn" title="让走势位置自动跟随投注位">跟随</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="trend-pos-group" id="parityTrendPosGroup">
+                <button class="trend-pos-btn active" data-pos="1">一</button>
+                <button class="trend-pos-btn" data-pos="2">二</button>
+                <button class="trend-pos-btn" data-pos="3">三</button>
+                <button class="trend-pos-btn" data-pos="4">四</button>
+                <button class="trend-pos-btn" data-pos="5">五</button>
+                <button class="trend-pos-btn" data-pos="6">六</button>
+                <button class="trend-pos-btn" data-pos="7">七</button>
+                <button class="trend-pos-btn" data-pos="8">八</button>
+                <button class="trend-pos-btn" data-pos="9">九</button>
+                <button class="trend-pos-btn" data-pos="10">十</button>
+              </span>
+              <button class="trend-limit-btn" id="parityTrendLimitBtn">50期</button>
+            </div>
+          </div>
+          <div class="trend-scroll">
+            <div class="trend-cols" id="parityTrendCols"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 组合遗漏统计 -->
+  <div class="card">
+    <div class="card-title">组合遗漏统计</div>
+
+    <!-- 期号/期数范围 -->
+    <div class="range-bar">
+      <span style="font-size:13px; color:#475569; font-weight:600; white-space:nowrap;">统计范围：</span>
+      <label style="display:flex; align-items:center; gap:4px; font-size:13px; color:#475569;">
+        最近 <input type="number" id="recentN" placeholder="如 100" min="1"> 期
+      </label>
+      <span style="color:#cbd5e1; margin: 0 4px;">或</span>
+      <input type="text" id="rangeStart" placeholder="开始期号">
+      <span style="color:#94a3b8;">至</span>
+      <input type="text" id="rangeEnd" placeholder="结束期号">
+      <button class="btn-apply" onclick="applyIssueRange()">应用</button>
+      <button class="btn-reset" onclick="resetIssueRange()">重置</button>
+      <span style="font-size: 12px; color: #64748b; margin-left: auto;" id="rangeHint">当前使用全部数据</span>
+    </div>
+    
+    <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
+      <!-- 选择位置 + 自动寻找 -->
+      <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+        <span style="font-size:13px; color:#475569; font-weight:600; padding-top: 8px; white-space:nowrap;">选择位置：</span>
+        <div style="flex:1; display: flex; align-items: stretch; gap: 8px; min-width: 0;">
+          <div class="ref-group" id="missPosGroup" style="flex: 1; min-width: 0;"></div>
+          <textarea id="posNoteInput" placeholder="备注..." style="width: 140px; min-height: 54px; resize: none; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13px; padding: 8px 12px; outline: none; font-family: inherit; background: #fff; transition: border-color .15s; line-height: 1.5;" onfocus="this.style.borderColor='#2563eb'" onblur="this.style.borderColor='#cbd5e1'" oninput="savePosNote(this.value)"></textarea>
+        </div>
+      </div>
+      
+      <!-- 选择号码 -->
+      <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+        <span style="font-size:13px; color:#475569; font-weight:600; padding-top: 8px; white-space:nowrap;">选择号码：</span>
+        <div class="ref-group" id="missDigitGroup" style="flex:1; align-items: center;">
+          <button class="ref-btn active" data-digit="1"><span class="ref-name">1</span></button>
+          <button class="ref-btn active" data-digit="2"><span class="ref-name">2</span></button>
+          <button class="ref-btn active" data-digit="3"><span class="ref-name">3</span></button>
+          <button class="ref-btn" data-digit="4"><span class="ref-name">4</span></button>
+          <button class="ref-btn" data-digit="5"><span class="ref-name">5</span></button>
+          <button class="ref-btn" data-digit="6"><span class="ref-name">6</span></button>
+          <button class="ref-btn active" data-digit="7"><span class="ref-name">7</span></button>
+          <button class="ref-btn active" data-digit="8"><span class="ref-name">8</span></button>
+          <button class="ref-btn" data-digit="9"><span class="ref-name">9</span></button>
+          <button class="ref-btn" data-digit="0"><span class="ref-name">10</span></button>
+          
+          <!-- 推荐按钮移动到这里 -->
+          <button class="auto-btn btn-stable" style="margin-left: 8px; padding: 0 16px; height: 46px; font-size: 13px; display: inline-flex; align-items: center; justify-content: center;" onclick="autoFindMinMissCombo('max')">🛡️ 推荐</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 结果展示区 -->
+    <div id="missResultBox" class="stats"></div>
+  </div>
+
+</div>
+
+<script>
+/* ================= 常量与状态 ================= */
+const BALL_STYLES = {
+  '1': { bg: '#FFEB3B', color: '#000000' },
+  '2': { bg: '#2196F3', color: '#FFFFFF' },
+  '3': { bg: '#424242', color: '#FFFFFF' },
+  '4': { bg: '#FF9800', color: '#FFFFFF' },
+  '5': { bg: '#00BCD4', color: '#FFFFFF' },
+  '6': { bg: '#3F51B5', color: '#FFFFFF' },
+  '7': { bg: '#BDBDBD', color: '#000000' },
+  '8': { bg: '#F44336', color: '#FFFFFF' },
+  '9': { bg: '#5D4037', color: '#FFFFFF' },
+  '0': { bg: '#4CAF50', color: '#FFFFFF' }
+};
+
+const SEPARATOR = ' ';
+const NUM_SEPARATOR = ' ';
+
+const LS_KEY = 'pk10_input_v1';
+const SOUND_KEY = 'pk10_sound_enabled';
+const HISTORY_PAGES_KEY = 'pk10_history_pages_v1';
+const POS_NOTE_KEY = 'pk10_pos_note_v1';
+
+const HIT_MISS_LIMIT_KEY = 'pk10_hit_miss_limit_v1';
+const TREND_LIMIT_KEY = 'pk10_trend_limit_v1';
+const TREND_POS_KEY = 'pk10_trend_pos_v1';
+const TREND_POS_AUTO_KEY = 'pk10_trend_pos_auto_v1';
+const PARITY_TREND_LIMIT_KEY = 'pk10_parity_trend_limit_v1';
+const PARITY_TREND_POS_KEY = 'pk10_parity_trend_pos_v1';
+const PARITY_TREND_POS_AUTO_KEY = 'pk10_parity_trend_pos_auto_v1';
+
+let autoFetchTimer = null;
+let fetching = false;
+let userDirty = false;
+let saveTimer = null;
+
+let fullData = []; 
+let filteredData = []; 
+let fdScale = 1;
+let currentSelectedPos = 1; 
+
+let hitMissTrendLimit = 50;
+let trendLimit = 50;
+let trendPos = 1;
+let trendPosAuto = true;
+let parityTrendLimit = 50;
+let parityTrendPos = 1;
+let parityTrendPosAuto = true;
+
+/* ================= Toast ================= */
+function showToast(msg) {
+  const old = document.querySelector('.toast');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => {
+    el.style.transition = 'opacity .3s';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 300);
+  }, 2600);
+}
+
+/* ================= 声音提示 ================= */
+let audioCtx = null;
+function isSoundEnabled() {
+  const chk = document.getElementById('soundEnabled');
+  return chk ? chk.checked : true;
+}
+function playNotificationSound() {
+  if (!isSoundEnabled()) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const now = audioCtx.currentTime;
+    const tones = [
+      { freq: 880,  start: 0.00, dur: 0.12 },
+      { freq: 1320, start: 0.14, dur: 0.16 },
+      { freq: 880,  start: 0.34, dur: 0.12 },
+      { freq: 1320, start: 0.48, dur: 0.16 },
+      { freq: 1760, start: 0.72, dur: 0.26 }
+    ];
+    tones.forEach(t => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(t.freq, now + t.start);
+      gain.gain.setValueAtTime(0.0001, now + t.start);
+      gain.gain.exponentialRampToValueAtTime(0.28, now + t.start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + t.start + t.dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now + t.start);
+      osc.stop(now + t.start + t.dur + 0.02);
+    });
+  } catch (e) { console.warn('提示音播放失败:', e); }
+}
+
+function notifyNewData() {
+  playNotificationSound();
+  if (document.hidden) flashTitle('🔔 新开奖！');
+}
+
+let titleFlashTimer = null;
+let originalTitle = document.title;
+function flashTitle(msg) {
+  clearInterval(titleFlashTimer);
+  let show = true;
+  titleFlashTimer = setInterval(() => {
+    document.title = show ? msg : originalTitle;
+    show = !show;
+  }, 1000);
+  setTimeout(() => {
+    clearInterval(titleFlashTimer);
+    document.title = originalTitle;
+  }, 12000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    clearInterval(titleFlashTimer);
+    document.title = originalTitle;
+  }
+});
+
+/* ================= 备注保存 ================= */
+function savePosNote(val) {
+  try { localStorage.setItem(POS_NOTE_KEY, val); } catch(e) {}
+}
+
+/* ================= 数据抓取（融合 SC2101 代理池方案） ================= */
+const PROXY_URLS = [
+  'https://api.codetabs.com/v1/proxy?quest=',
+  'https://cors.isomorphic-git.org/',
+  'https://api.allorigins.win/raw?url=',
+  'https://pk10-proxy.liahongyu.workers.dev/?url='
+];
+
+const API_CANDIDATES = [
+  'https://api.api68.com/pks/getPksHistoryList.do?lotCode=10037',
+  'https://api.api68.com/lottery/getPksHistoryList.do?lotCode=10037',
+  'https://api.1689684.com/pks/getPksHistoryList.do?lotCode=10037',
+  'https://api.1689691.com/pks/getPksHistoryList.do?lotCode=10037'
+];
+
+function setFetchStatus(msg, isError = false) {
+  const el = document.getElementById('fetchStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.color = isError ? '#dc2626' : '#64748b';
+}
+
+function parseApi68Response(json) {
+  if (!json) return [];
+  if (typeof json === 'string') {
+    try { json = JSON.parse(json); } catch (e) { return []; }
+  }
+  if (json.errorCode !== undefined && json.errorCode !== 0) return [];
+  let list = json.result?.data || json.data || json.result || (Array.isArray(json) ? json : null);
+  if (!Array.isArray(list)) return [];
+  
+  const arr = list.map(item => {
+    const codeStr = String(item.preDrawCode || item.drawCode || item.code || '');
+    const nums = codeStr.split(',')
+      .map(n => {
+        const num = parseInt(n.trim(), 10);
+        if (isNaN(num) || num < 1 || num > 10) return null;
+        return num === 10 ? '0' : String(num);
+      })
+      .filter(v => v !== null)
+      .join('');
+    return {
+      issue: String(item.preDrawIssue || item.drawIssue || item.issue || ''),
+      nums, time: item.preDrawTime || item.drawTime || ''
+    };
+  }).filter(r => r.issue && r.nums.length === 10);
+
+  arr.sort((a, b) => {
+    if (a.issue.length !== b.issue.length) return a.issue.length - b.issue.length;
+    return a.issue < b.issue ? -1 : a.issue > b.issue ? 1 : 0;
+  });
+  return arr;
+}
+
+async function tryFetch(url, timeoutMs = 8000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, {
+      signal: ctrl.signal,
+      method: 'GET',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { 'Accept': 'application/json, text/plain, */*' }
+    });
+    clearTimeout(timer);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return await resp.text();
+  } catch (e) {
+    clearTimeout(timer);
+    throw e;
+  }
+}
+
+async function fetchPageFromAPI(pageNo, pageSize = 50, silent = false) {
+  let lastErr = null;
+  for (const base of API_CANDIDATES) {
+    let url = base;
+    if (!url.includes('pageNo=')) url += `&pageNo=${pageNo}`;
+    if (!url.includes('pageSize=')) url += `&pageSize=${pageSize}`;
+    const candidates = [
+      { url: url, label: '直连' },
+      ...PROXY_URLS.map(p => ({ url: p + encodeURIComponent(url), label: p.split('/')[2] }))
+    ];
+    for (const { url: finalUrl, label } of candidates) {
+      try {
+        const text = await tryFetch(finalUrl, 8000);
+        let json;
+        try { json = JSON.parse(text); } catch (e) { continue; }
+        const records = parseApi68Response(json);
+        if (records.length) {
+          if (!silent) setFetchStatus(`✓ 通过${label}获取`);
+          return records;
+        }
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+  }
+  throw lastErr || new Error('所有接口和代理均不可用');
+}
+
+function sortAsc(arr) {
+  arr.sort((a, b) => {
+    if (a.issue.length !== b.issue.length) return a.issue.length - b.issue.length;
+    return a.issue < b.issue ? -1 : a.issue > b.issue ? 1 : 0;
+  });
+  return arr;
+}
+
+async function fetchLatest(isManual = false) {
+  if (fetching) return;
+  fetching = true;
+  
+  // 只有手动点击“立即获取”才显示“获取中...”
+  if (isManual) {
+    setFetchStatus('获取中...');
+  }
+
+  try {
+    // 自动刷新时传入 silent=true，避免网络请求过程改变界面文字
+    const records = await fetchPageFromAPI(1, 50, !isManual);
+    if (!records.length) throw new Error('未解析到有效数据');
+
+    const map = new Map(fullData.map(r => [r.issue, r]));
+    let newCount = 0;
+    let latestIssue = '';
+
+    records.forEach(r => {
+      if (!map.has(r.issue)) { map.set(r.issue, r); newCount++; }
+      if (!latestIssue || r.issue > latestIssue) latestIssue = r.issue;
+    });
+
+    if (newCount === 0) {
+      if (isManual) {
+        renderAll(fullData);
+        setFetchStatus(`✓ 已是最新 ${latestIssue}`);
+        userDirty = false;
+      }
+      // 自动刷新无新数据时，彻底静默，不改界面
+      return;
+    }
+
+    fullData = sortAsc(Array.from(map.values()));
+    
+    // 有新数据才更新状态
+    setFetchStatus(`✓ 新增 ${newCount} 期（最新 ${latestIssue}，共 ${fullData.length} 期）`);
+
+    if (isManual || !userDirty) rewriteTextareaDesc();
+    renderAll(fullData);
+    notifyNewData();
+    if (isManual) userDirty = false;
+  } catch (e) {
+    // 自动刷新出错时，只在状态栏不是错误状态时更新一次，避免频繁闪红
+    if (isManual) {
+      setFetchStatus('获取失败: ' + e.message, true);
+    } else {
+      const el = document.getElementById('fetchStatus');
+      if (el && !el.textContent.includes('自动获取失败')) {
+        setFetchStatus('自动获取失败，正在重试...', true);
+      }
+    }
+    console.error('拉取最新数据失败:', e);
+  } finally {
+    fetching = false;
+  }
+}
+
+async function onClickFetchHistory() {
+  const raw = document.getElementById('historyPages')?.value || '2';
+  const pages = (raw === 'all') ? 'all' : parseInt(raw, 10);
+  const btn = document.getElementById('btnHistory');
+  if (fetching) {
+    const oldText = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '等待中...'; }
+    setFetchStatus('上一个请求进行中，等待其完成...');
+    let waited = 0;
+    while (fetching && waited < 160) {
+      await new Promise(r => setTimeout(r, 100));
+      waited++;
+    }
+    if (btn) { btn.disabled = false; btn.textContent = oldText || '拉取历史'; }
+    if (fetching) { setFetchStatus('上一个请求仍未完成，请稍后再点', true); return; }
+  }
+  await fetchHistory(pages, true);
+}
+
+async function fetchHistory(pages = 2, isManual = false) {
+  if (fetching) {
+    if (isManual) setFetchStatus('正在获取中，请稍候...', true);
+    return;
+  }
+  fetching = true;
+  const isAll = (pages === 'all');
+  const maxPages = isAll ? 100 : pages;
+  const btn = document.getElementById('btnHistory');
+  const oldText = btn ? btn.textContent : '';
+  if (btn && isManual) { btn.disabled = true; btn.textContent = '拉取中...'; }
+  setFetchStatus('拉取历史中...');
+  try {
+    const map = new Map(fullData.map(r => [r.issue, r]));
+    let newCount = 0, fetchedPages = 0, emptyPages = 0;
+    for (let p = 1; p <= maxPages; p++) {
+      const totalLabel = isAll ? '全部' : `${pages}`;
+      setFetchStatus(`拉取历史中... ${p}/${totalLabel} 页（已新增 ${newCount} 期）`);
+      let recs;
+      try { recs = await fetchPageFromAPI(p, 50, true); }
+      catch (pageErr) {
+        if (p === 1) throw pageErr;
+        break;
+      }
+      if (!recs.length) {
+        if (isAll && ++emptyPages >= 2) break;
+        if (!isAll) break;
+        continue;
+      }
+      emptyPages = 0;
+      fetchedPages = p;
+      let addedThisPage = 0;
+      recs.forEach(r => {
+        if (!map.has(r.issue)) { map.set(r.issue, r); newCount++; addedThisPage++; }
+      });
+      if (isAll && addedThisPage === 0 && p > 1) break;
+      if (p < maxPages) await new Promise(r => setTimeout(r, 250));
+    }
+    if (!map.size) throw new Error('接口未返回任何数据');
+    if (fetchedPages === 0) throw new Error('接口返回空列表');
+    fullData = sortAsc(Array.from(map.values()));
+    const msg = newCount === 0
+      ? `✓ 拉取完成：${fetchedPages} 页均无新增（共 ${fullData.length} 期）`
+      : `✓ 已拉取 ${fetchedPages} 页，新增 ${newCount} 条，共 ${fullData.length} 期`;
+    setFetchStatus(msg);
+    showToast(newCount === 0
+      ? `已是最新：${fullData.length} 期（无新增）`
+      : `拉取成功：新增 ${newCount} 条，共 ${fullData.length} 期`);
+    const shouldRewrite = isManual || !userDirty;
+    if (shouldRewrite) rewriteTextareaDesc();
+    renderAll(fullData);
+    if (newCount > 0 && isManual) notifyNewData();
+    if (isManual) userDirty = false;
+  } catch (e) {
+    setFetchStatus('拉取失败: ' + e.message, true);
+    showToast('拉取失败：' + e.message);
+  } finally {
+    fetching = false;
+    if (btn && isManual) { btn.disabled = false; btn.textContent = oldText || '拉取历史'; }
+  }
+}
+
+function startAutoFetch() {
+  stopAutoFetch();
+  const enabled = document.getElementById('autoFetchEnabled');
+  if (!enabled || !enabled.checked) return;
+  const sec = parseInt(document.getElementById('fetchInterval')?.value, 10) || 10;
+  autoFetchTimer = setInterval(() => fetchLatest(false), sec * 1000);
+  setFetchStatus(`自动刷新已开启（每 ${sec} 秒）`);
+}
+
+function stopAutoFetch() {
+  if (autoFetchTimer) { clearInterval(autoFetchTimer); autoFetchTimer = null; }
+}
+
+/* ===== 修复：清空时同步暂停自动刷新，防止被回填 ===== */
+function clearAllData() {
+  if (!confirm('⚠️ 确定要清空所有开奖数据吗？\n这会清除输入框、本地缓存、并重置所有统计和走势图，同时暂停自动刷新。')) return;
+
+  stopAutoFetch();
+  const autoChk = document.getElementById('autoFetchEnabled');
+  if (autoChk) autoChk.checked = false;
+
+  fullData = [];
+  filteredData = [];
+  try { localStorage.removeItem(LS_KEY); } catch (e) {}
+  
+  const ta = document.getElementById('input');
+  if (ta) ta.value = '';
+  
+  renderColoredDisplay();
+  renderAll(fullData);
+  showToast('✅ 已清空所有开奖数据（自动刷新已暂停）');
+  setFetchStatus('数据已清空，自动刷新已暂停');
+}
+
+/* ================= 数据解析与显示 ================= */
+function parseData(text) {
+  const rows = [];
+  text.split('\n').forEach(raw => {
+    const line = raw.trim();
+    if (!line) return;
+    const parts = line.split(/\s+/);
+    if (parts.length >= 2) {
+      const issue = parts[0].replace(/\D/g, '');
+      if (!issue) return;
+      const nums = parts.slice(1).join('').replace(/\D/g, '');
+      if (nums.length !== 10) return;
+      rows.push({ issue, nums });
+    } else {
+      const s = parts[0].replace(/\D/g, '');
+      if (s.length <= 10) return;
+      const issuePart = s.slice(0, -10);
+      if (issuePart.length < 5) return;
+      rows.push({ issue: issuePart, nums: s.slice(-10) });
+    }
+  });
+  const map = new Map();
+  rows.forEach(r => map.set(r.issue, r));
+  return sortAsc(Array.from(map.values()));
+}
+
+function syncTextareaEdits() {
+  const edited = parseData(document.getElementById('input').value);
+  if (!edited.length) return;
+  const map = new Map(fullData.map(r => [r.issue, r]));
+  edited.forEach(r => map.set(r.issue, r));
+  fullData = sortAsc(Array.from(map.values()));
+}
+
+function persistFullData() {
+  try {
+    const text = fullData.map(r => r.issue + SEPARATOR + r.nums).join('\n');
+    localStorage.setItem(LS_KEY, text);
+  } catch (e) {}
+}
+
+function persistTextareaText() {
+  try {
+    localStorage.setItem(LS_KEY, document.getElementById('input').value);
+  } catch (e) {}
+}
+
+function schedulePersistTextarea() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(persistTextareaText, 400);
+}
+
+function rewriteTextareaDesc() {
+  const arr = fullData.slice().reverse();
+  const text = arr.map(r => r.issue + SEPARATOR + r.nums).join('\n');
+  const ta = document.getElementById('input');
+  if (ta) ta.value = text;
+  renderColoredDisplay();
+  persistTextareaText();
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  })[c]);
+}
+
+function colorizeNums(nums) {
+  return nums.split('').map(n => {
+    const style = BALL_STYLES[n] || { bg: '#e5e7eb', color: '#1f2937' };
+    const display = n === '0' ? '10' : n;
+    return `<span class="num" style="background:${style.bg};color:${style.color}">${display}</span>`;
+  }).join(NUM_SEPARATOR);
+}
+
+function renderColoredLine(line) {
+  if (!line) return '';
+  let m = line.match(/^(\s*)(\d+)(\s+)(\d(?:\s+\d){9})(\s*)$/);
+  if (m) {
+    const numsStr = m[4].replace(/\s/g, '');
+    return escapeHtml(m[1]) + escapeHtml(m[2]) + escapeHtml(m[3])
+         + colorizeNums(numsStr) + escapeHtml(m[5]);
+  }
+  m = line.match(/^(\s*)(\d+)(\s+)(\d{10})(\s*)$/);
+  if (m) {
+    return escapeHtml(m[1]) + escapeHtml(m[2]) + escapeHtml(m[3])
+         + colorizeNums(m[4]) + escapeHtml(m[5]);
+  }
+  m = line.match(/^(\s*)(\d{5,})(\d{10})(\s*)$/);
+  if (m) {
+    return escapeHtml(m[1]) + escapeHtml(m[2])
+         + colorizeNums(m[3]) + escapeHtml(m[4]);
+  }
+  return escapeHtml(line);
+}
+
+function renderColoredDisplay() {
+  const textarea = document.getElementById('input');
+  const display = document.getElementById('coloredDisplay');
+  if (!textarea || !display) return;
+  const text = textarea.value;
+  if (!text) { display.textContent = ''; return; }
+  display.innerHTML = text.split('\n').map(renderColoredLine).join('\n');
+  display.scrollTop = textarea.scrollTop;
+  display.scrollLeft = textarea.scrollLeft;
+}
+
+/* ================= 组合遗漏统计核心逻辑 ================= */
+function computeComboMiss(data, targetPos, digitsSet) {
+  let currentMiss = 0;
+  let maxMiss = 0;
+  let maxMissStart = -1;
+  let maxMissEnd = -1;
+  let totalMiss = 0;
+  let hitCount = 0;
+  const totalPeriods = data.length;
+
+  for (let i = 0; i < data.length; i++) {
+    const num = data[i].nums[targetPos - 1];
+    if (digitsSet.has(num)) {
+      hitCount++;
+      if (currentMiss > maxMiss) {
+        maxMiss = currentMiss;
+        maxMissStart = i - currentMiss;
+        maxMissEnd = i - 1;
+      }
+      totalMiss += currentMiss;
+      currentMiss = 0;
+    } else {
+      currentMiss++;
+    }
+  }
+
+  if (currentMiss > maxMiss) {
+    maxMiss = currentMiss;
+    maxMissStart = data.length - currentMiss;
+    maxMissEnd = data.length - 1;
+  }
+  totalMiss += currentMiss;
+
+  let avgMiss = '0.00';
+  if (hitCount > 0) {
+    avgMiss = (totalMiss / hitCount).toFixed(2);
+  } else if (totalPeriods > 0) {
+    avgMiss = totalPeriods.toFixed(2);
+    maxMiss = totalPeriods;
+    currentMiss = totalPeriods;
+    maxMissStart = 0;
+    maxMissEnd = totalPeriods - 1;
+  }
+
+  let maxMissRange = '—';
+  if (maxMissStart >= 0 && maxMissEnd >= 0 && maxMiss > 0) {
+    if (maxMissStart === maxMissEnd) {
+      maxMissRange = data[maxMissStart] ? data[maxMissStart].issue : '—';
+    } else {
+      maxMissRange = `${data[maxMissStart] ? data[maxMissStart].issue : '?'} ~ ${data[maxMissEnd] ? data[maxMissEnd].issue : '?'}`;
+    }
+  }
+
+  return { currentMiss, maxMiss, avgMiss, maxMissRange, hitCount, totalPeriods };
+}
+
+function updatePositionStatus(data, digitsSet) {
+  const missPosGroup = document.getElementById('missPosGroup');
+  if (!missPosGroup) return;
+
+  const activePos = currentSelectedPos;
+  let html = '';
+  
+  for (let p = 1; p <= 10; p++) {
+    let streakType = null;
+    let count = 0;
+
+    if (data && data.length > 0) {
+      for (let i = data.length - 1; i >= 0; i--) {
+        const num = data[i].nums[p - 1];
+        const isHit = digitsSet.has(num);
+        
+        if (streakType === null) {
+          streakType = isHit ? 'hit' : 'miss';
+          count = 1;
+        } else if ((streakType === 'hit' && isHit) || (streakType === 'miss' && !isHit)) {
+          count++;
+        } else {
+          break;
+        }
+      }
+    }
+
+    let statusHtml = '';
+    if (streakType === 'hit') {
+      statusHtml = `<span class="ref-status status-hit">连中${count}</span>`;
+    } else if (streakType === 'miss') {
+      statusHtml = `<span class="ref-status status-miss">连错${count}</span>`;
+    } else {
+      statusHtml = `<span class="ref-status status-empty">-</span>`;
+    }
+
+    const isActive = (p === activePos) ? 'active' : '';
+    html += `
+      <button class="ref-btn ${isActive}" data-pos="${p}">
+        <span class="ref-name">第${p}位</span>
+        ${statusHtml}
+      </button>
+    `;
+  }
+  missPosGroup.innerHTML = html;
+}
+
+/* ================= 期号/期数范围过滤 ================= */
+function refreshFilteredData() {
+  const startEl = document.getElementById('rangeStart');
+  const endEl = document.getElementById('rangeEnd');
+  const recentEl = document.getElementById('recentN');
+  const hintEl = document.getElementById('rangeHint');
+  if (!startEl || !endEl) return;
+
+  const recent = parseInt(recentEl.value, 10);
+  let start = startEl.value.trim();
+  let end = endEl.value.trim();
+  
+  if (!isNaN(recent) && recent > 0) {
+    filteredData = fullData.slice(-recent);
+    if (hintEl) hintEl.textContent = `当前使用最近 ${recent} 期（共 ${filteredData.length} 期）`;
+  } else if (start || end) {
+    filteredData = fullData.filter(r => {
+      if (start && r.issue < start) return false;
+      if (end && r.issue > end) return false;
+      return true;
+    });
+    if (hintEl) hintEl.textContent = `当前期号范围：${filteredData.length} 期`;
+  } else {
+    filteredData = fullData.slice();
+    if (hintEl) hintEl.textContent = `当前使用全部数据（${fullData.length} 期）`;
+  }
+}
+
+function applyIssueRange() {
+  renderAll(fullData);
+  showToast('已应用统计范围');
+}
+
+function resetIssueRange() {
+  const startEl = document.getElementById('rangeStart');
+  const endEl = document.getElementById('rangeEnd');
+  const recentEl = document.getElementById('recentN');
+  startEl.value = '';
+  endEl.value = '';
+  recentEl.value = '';
+  renderAll(fullData);
+  showToast('已重置为全部数据');
+}
+
+/* ================= 自动寻找历史最大连错最少的组合 ================= */
+function autoFindMinMissCombo(mode) {
+  if (!filteredData || filteredData.length === 0) {
+    showToast('暂无数据，请先输入或获取开奖数据');
+    return;
+  }
+  
+  const targetPos = currentSelectedPos;
+  const digits = ['1','2','3','4','5','6','7','8','9','0'];
+  let bestCombo = [];
+  let bestStats = null;
+  
+  for (let i = 0; i < 10; i++) {
+    for (let j = i+1; j < 10; j++) {
+      for (let k = j+1; k < 10; k++) {
+        for (let l = k+1; l < 10; l++) {
+          for (let m = l+1; m < 10; m++) {
+            const combo = [digits[i], digits[j], digits[k], digits[l], digits[m]];
+            const set = new Set(combo);
+            const stats = computeComboMiss(filteredData, targetPos, set);
+            
+            if (!bestStats) {
+              bestStats = stats;
+              bestCombo = combo;
+            } else {
+              let isBetter = false;
+              if (stats.maxMiss < bestStats.maxMiss) isBetter = true;
+              else if (stats.maxMiss === bestStats.maxMiss) {
+                if (parseFloat(stats.avgMiss) < parseFloat(bestStats.avgMiss)) isBetter = true;
+                else if (parseFloat(stats.avgMiss) === parseFloat(bestStats.avgMiss)) {
+                  if (stats.currentMiss < bestStats.currentMiss) isBetter = true;
+                }
+              }
+              if (isBetter) {
+                bestStats = stats;
+                bestCombo = combo;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  
+  const missDigitGroup = document.getElementById('missDigitGroup');
+  missDigitGroup.querySelectorAll('.ref-btn').forEach(b => {
+    b.classList.toggle('active', bestCombo.includes(b.dataset.digit));
+  });
+  
+  renderMissStats(filteredData);
+  
+  const comboStr = bestCombo.map(d => d === '0' ? '10' : d).join(', ');
+  showToast(`找到历史连错最少的组合：${comboStr}，最大遗漏 ${bestStats.maxMiss} 期`);
+}
+
+/* ================= 渲染：组合遗漏统计 ================= */
+function renderMissStats(data) {
+  const box = document.getElementById('missResultBox');
+  if (!box) return;
+
+  const targetPos = currentSelectedPos;
+
+  const activeBtns = document.querySelectorAll('#missDigitGroup .ref-btn.active');
+  let digits = Array.from(activeBtns).map(b => b.dataset.digit);
+  if (digits.length === 0) {
+    digits = ['1'];
+    const btn1 = document.querySelector('#missDigitGroup .ref-btn[data-digit="1"]');
+    if (btn1) btn1.classList.add('active');
+  }
+  
+  const digitSet = new Set(digits);
+
+  updatePositionStatus(data, digitSet);
+
+  if (!data || data.length === 0) {
+    box.innerHTML = '<div style="text-align:center;color:#64748b;padding:20px;width:100%;grid-column: 1 / -1;">暂无数据，请先输入或获取开奖数据</div>';
+    return;
+  }
+
+  const stats = computeComboMiss(data, targetPos, digitSet);
+
+  box.innerHTML = `
+    <div class="stat">
+      <div class="label">当前遗漏</div>
+      <div class="value ${stats.currentMiss >= stats.maxMiss && stats.currentMiss > 0 ? 'red' : 'blue'}">${stats.currentMiss} 期</div>
+    </div>
+    <div class="stat">
+      <div class="label">最大遗漏</div>
+      <div class="value red">${stats.maxMiss} 期</div>
+    </div>
+    <div class="stat">
+      <div class="label">平均遗漏</div>
+      <div class="value green">${stats.avgMiss} 期</div>
+    </div>
+    <div class="stat" style="grid-column: span 2;">
+      <div class="label">最大遗漏区间（期号）</div>
+      <div class="value" style="font-size:15px; font-family:ui-monospace, monospace; padding-top:4px;">${stats.maxMissRange}</div>
+    </div>
+    <div class="stat">
+      <div class="label">样本总期数</div>
+      <div class="value">${stats.totalPeriods} 期</div>
+    </div>
+  `;
+}
+
+/* ================= 渲染：投注中错图 ================= */
+function renderHitMissTrend(data) {
+  const cols = document.getElementById('hitMissTrendCols');
+  if (!cols) return;
+
+  if (!data || data.length === 0) {
+    cols.innerHTML = '<div style="padding:20px; color:#64748b;">暂无数据</div>';
+    return;
+  }
+
+  const targetPos = currentSelectedPos;
+  const activeBtns = document.querySelectorAll('#missDigitGroup .ref-btn.active');
+  let digits = Array.from(activeBtns).map(b => b.dataset.digit);
+  if (digits.length === 0) digits = ['1'];
+  const digitSet = new Set(digits);
+
+  let arr = data;
+  if (hitMissTrendLimit !== 'all') {
+    arr = data.slice(-hitMissTrendLimit);
+  }
+
+  const groups = [];
+  let currentGroup = null;
+  arr.forEach(r => {
+    const num = r.nums[targetPos - 1];
+    const isHit = digitSet.has(num);
+    if (!currentGroup || currentGroup.isHit !== isHit) {
+      currentGroup = { isHit, count: 1 };
+      groups.push(currentGroup);
+    } else {
+      currentGroup.count++;
+    }
+  });
+
+  cols.innerHTML = groups.map(g => {
+    let html = '';
+    for (let i = 0; i < g.count; i++) {
+      html += `<span class="tx ${g.isHit ? 'hit' : 'miss'}">${g.isHit ? '中' : '错'}</span>`;
+    }
+    return `<div class="trend-col">${html}</div>`;
+  }).join('');
+
+  const scroll = cols.parentElement;
+  if (scroll) scroll.scrollLeft = scroll.scrollWidth;
+}
+
+function applyHitMissTrendLimitUI() {
+  const btn = document.getElementById('hitMissTrendLimitBtn');
+  if (!btn) return;
+  const isAll = (hitMissTrendLimit === 'all');
+  btn.textContent = isAll ? '全部' : '50期';
+  btn.classList.toggle('all-on', isAll);
+}
+
+function toggleHitMissTrendLimit() {
+  hitMissTrendLimit = (hitMissTrendLimit === 'all') ? 50 : 'all';
+  try { localStorage.setItem(HIT_MISS_LIMIT_KEY, String(hitMissTrendLimit)); } catch (e) {}
+  applyHitMissTrendLimitUI();
+  if (filteredData.length >= 2) renderHitMissTrend(filteredData);
+}
+
+/* ================= 大小走势逻辑 ================= */
+function applyTrendLimitUI() {
+  const btn = document.getElementById('trendLimitBtn');
+  if (!btn) return;
+  const isAll = (trendLimit === 'all');
+  btn.textContent = isAll ? '全部' : '50期';
+  btn.classList.toggle('all-on', isAll);
+}
+
+function setTrendLimit(v) {
+  trendLimit = (v === 'all') ? 'all' : parseInt(v, 10);
+  try { localStorage.setItem(TREND_LIMIT_KEY, String(trendLimit)); } catch (e) {}
+  applyTrendLimitUI();
+  if (filteredData.length >= 2) renderTrend(filteredData);
+}
+
+function toggleTrendLimit() {
+  setTrendLimit(trendLimit === 'all' ? 50 : 'all');
+}
+
+function applyTrendPosUI() {
+  document.querySelectorAll('#trendPosGroup .trend-pos-btn').forEach(b => {
+    b.classList.toggle('active', parseInt(b.dataset.pos, 10) === trendPos);
+  });
+  const autoBtn = document.getElementById('trendAutoBtn');
+  if (autoBtn) autoBtn.classList.toggle('all-on', trendPosAuto);
+}
+
+function setTrendPos(pos, auto = false) {
+  trendPos = parseInt(pos, 10) || 1;
+  if (trendPos < 1) trendPos = 1;
+  if (trendPos > 10) trendPos = 10;
+  if (!auto) {
+    trendPosAuto = false;
+    try { localStorage.setItem(TREND_POS_KEY, String(trendPos)); } catch (e) {}
+    try { localStorage.setItem(TREND_POS_AUTO_KEY, 'false'); } catch (e) {}
+  }
+  applyTrendPosUI();
+  if (filteredData.length >= 2) renderTrend(filteredData);
+}
+
+function renderTrend(data) {
+  const cols = document.getElementById('trendCols');
+  if (!cols) return;
+  
+  if (!data || data.length < 2) { 
+    cols.innerHTML = '<div style="padding:20px; color:#64748b;">暂无足够数据</div>'; 
+    return; 
+  }
+
+  let pos = trendPos;
+  if (trendPosAuto) {
+    pos = currentSelectedPos;
+    trendPos = pos;
+    applyTrendPosUI();
+  }
+
+  let arr = data;
+  if (trendLimit !== 'all') arr = data.slice(-trendLimit);
+
+  const groups = [];
+  let currentGroup = null;
+  arr.forEach(r => {
+    const v = parseInt(r.nums[pos - 1], 10);
+    const big = (v === 0 || v >= 6); 
+    if (!currentGroup || currentGroup.big !== big) {
+      currentGroup = { big, count: 1 };
+      groups.push(currentGroup);
+    } else {
+      currentGroup.count++;
+    }
+  });
+
+  cols.innerHTML = groups.map(g => {
+    let html = '';
+    for (let i = 0; i < g.count; i++) {
+      html += `<span class="tx ${g.big ? 'big' : 'small'}">${g.big ? '大' : '小'}</span>`;
+    }
+    return `<div class="trend-col">${html}</div>`;
+  }).join('');
+
+  const scroll = cols.parentElement;
+  if (scroll) scroll.scrollLeft = scroll.scrollWidth;
+}
+
+/* ================= 单双走势逻辑 ================= */
+function applyParityTrendLimitUI() {
+  const btn = document.getElementById('parityTrendLimitBtn');
+  if (!btn) return;
+  const isAll = (parityTrendLimit === 'all');
+  btn.textContent = isAll ? '全部' : '50期';
+  btn.classList.toggle('all-on', isAll);
+}
+
+function setParityTrendLimit(v) {
+  parityTrendLimit = (v === 'all') ? 'all' : parseInt(v, 10);
+  try { localStorage.setItem(PARITY_TREND_LIMIT_KEY, String(parityTrendLimit)); } catch (e) {}
+  applyParityTrendLimitUI();
+  if (filteredData.length >= 2) renderParityTrend(filteredData);
+}
+
+function toggleParityTrendLimit() {
+  setParityTrendLimit(parityTrendLimit === 'all' ? 50 : 'all');
+}
+
+function applyParityTrendPosUI() {
+  document.querySelectorAll('#parityTrendPosGroup .trend-pos-btn').forEach(b => {
+    b.classList.toggle('active', parseInt(b.dataset.pos, 10) === parityTrendPos);
+  });
+  const autoBtn = document.getElementById('parityTrendAutoBtn');
+  if (autoBtn) autoBtn.classList.toggle('all-on', parityTrendPosAuto);
+}
+
+function setParityTrendPos(pos, auto = false) {
+  parityTrendPos = parseInt(pos, 10) || 1;
+  if (parityTrendPos < 1) parityTrendPos = 1;
+  if (parityTrendPos > 10) parityTrendPos = 10;
+  if (!auto) {
+    parityTrendPosAuto = false;
+    try { localStorage.setItem(PARITY_TREND_POS_KEY, String(parityTrendPos)); } catch (e) {}
+    try { localStorage.setItem(PARITY_TREND_POS_AUTO_KEY, 'false'); } catch (e) {}
+  }
+  applyParityTrendPosUI();
+  if (filteredData.length >= 2) renderParityTrend(filteredData);
+}
+
+function renderParityTrend(data) {
+  const cols = document.getElementById('parityTrendCols');
+  if (!cols) return;
+  
+  if (!data || data.length < 2) { 
+    cols.innerHTML = '<div style="padding:20px; color:#64748b;">暂无足够数据</div>'; 
+    return; 
+  }
+
+  let pos = parityTrendPos;
+  if (parityTrendPosAuto) {
+    pos = currentSelectedPos;
+    parityTrendPos = pos;
+    applyParityTrendPosUI();
+  }
+
+  let arr = data;
+  if (parityTrendLimit !== 'all') arr = data.slice(-parityTrendLimit);
+
+  const groups = [];
+  let currentGroup = null;
+  arr.forEach(r => {
+    const v = parseInt(r.nums[pos - 1], 10);
+    const isOdd = (v % 2 !== 0);
+    if (!currentGroup || currentGroup.isOdd !== isOdd) {
+      currentGroup = { isOdd, count: 1 };
+      groups.push(currentGroup);
+    } else {
+      currentGroup.count++;
+    }
+  });
+
+  cols.innerHTML = groups.map(g => {
+    let html = '';
+    for (let i = 0; i < g.count; i++) {
+      html += `<span class="tx ${g.isOdd ? 'odd' : 'even'}">${g.isOdd ? '单' : '双'}</span>`;
+    }
+    return `<div class="trend-col">${html}</div>`;
+  }).join('');
+
+  const scroll = cols.parentElement;
+  if (scroll) scroll.scrollLeft = scroll.scrollWidth;
+}
+
+/* ================= 统一渲染 ================= */
+function renderAll(data) {
+  refreshFilteredData();
+  renderMissStats(filteredData);
+  renderHitMissTrend(filteredData);
+  renderTrend(filteredData);
+  renderParityTrend(filteredData);
+}
+
+/* ================= 初始化事件绑定 ================= */
+window.addEventListener('DOMContentLoaded', () => {
+  const textarea = document.getElementById('input');
+  const display = document.getElementById('coloredDisplay');
+
+  // 恢复声音设置
+  const soundChk = document.getElementById('soundEnabled');
+  if (soundChk) {
+    try {
+      if (localStorage.getItem(SOUND_KEY) === 'false') soundChk.checked = false;
+    } catch (e) {}
+    soundChk.addEventListener('change', function () {
+      try { localStorage.setItem(SOUND_KEY, this.checked ? 'true' : 'false'); } catch (e) {}
+    });
+  }
+
+  // 恢复历史页数
+  const historyPagesSel = document.getElementById('historyPages');
+  if (historyPagesSel) {
+    try {
+      const saved = localStorage.getItem(HISTORY_PAGES_KEY);
+      if (saved && historyPagesSel.querySelector(`option[value="${saved}"]`)) {
+        historyPagesSel.value = saved;
+      }
+    } catch (e) {}
+    historyPagesSel.addEventListener('change', function () {
+      try { localStorage.setItem(HISTORY_PAGES_KEY, this.value); } catch (e) {}
+    });
+  }
+
+  // 恢复备注设置
+  try {
+    const savedNote = localStorage.getItem(POS_NOTE_KEY);
+    const noteInput = document.getElementById('posNoteInput');
+    if (savedNote && noteInput) {
+      noteInput.value = savedNote;
+    }
+  } catch (e) {}
+
+  // 恢复走势图设置
+  try {
+    const savedHMLimit = localStorage.getItem(HIT_MISS_LIMIT_KEY);
+    if (savedHMLimit) hitMissTrendLimit = savedHMLimit === 'all' ? 'all' : parseInt(savedHMLimit, 10);
+
+    const savedLimit = localStorage.getItem(TREND_LIMIT_KEY);
+    if (savedLimit) trendLimit = savedLimit === 'all' ? 'all' : parseInt(savedLimit, 10);
+    const savedPos = localStorage.getItem(TREND_POS_KEY);
+    if (savedPos) trendPos = parseInt(savedPos, 10);
+    const savedAuto = localStorage.getItem(TREND_POS_AUTO_KEY);
+    if (savedAuto !== null) trendPosAuto = savedAuto === 'true';
+
+    const savedPLimit = localStorage.getItem(PARITY_TREND_LIMIT_KEY);
+    if (savedPLimit) parityTrendLimit = savedPLimit === 'all' ? 'all' : parseInt(savedPLimit, 10);
+    const savedPPos = localStorage.getItem(PARITY_TREND_POS_KEY);
+    if (savedPPos) parityTrendPos = parseInt(savedPPos, 10);
+    const savedPAuto = localStorage.getItem(PARITY_TREND_POS_AUTO_KEY);
+    if (savedPAuto !== null) parityTrendPosAuto = savedPAuto === 'true';
+  } catch (e) {}
+  
+  applyHitMissTrendLimitUI();
+  applyTrendLimitUI();
+  applyTrendPosUI();
+  applyParityTrendLimitUI();
+  applyParityTrendPosUI();
+
+  // 大小走势事件
+  document.getElementById('trendLimitBtn')?.addEventListener('click', toggleTrendLimit);
+  document.getElementById('trendAutoBtn')?.addEventListener('click', () => {
+    trendPosAuto = !trendPosAuto;
+    try { localStorage.setItem(TREND_POS_AUTO_KEY, String(trendPosAuto)); } catch (e) {}
+    applyTrendPosUI();
+    if (filteredData.length >= 2) renderTrend(filteredData);
+  });
+  document.getElementById('trendPosGroup')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.trend-pos-btn');
+    if (!btn) return;
+    setTrendPos(parseInt(btn.dataset.pos, 10));
+  });
+
+  // 单双走势事件
+  document.getElementById('parityTrendLimitBtn')?.addEventListener('click', toggleParityTrendLimit);
+  document.getElementById('parityTrendAutoBtn')?.addEventListener('click', () => {
+    parityTrendPosAuto = !parityTrendPosAuto;
+    try { localStorage.setItem(PARITY_TREND_POS_AUTO_KEY, String(parityTrendPosAuto)); } catch (e) {}
+    applyParityTrendPosUI();
+    if (filteredData.length >= 2) renderParityTrend(filteredData);
+  });
+  document.getElementById('parityTrendPosGroup')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.trend-pos-btn');
+    if (!btn) return;
+    setParityTrendPos(parseInt(btn.dataset.pos, 10));
+  });
+
+  // 解锁音频
+  const unlockAudio = () => {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    } catch (e) {}
+    document.removeEventListener('click', unlockAudio);
+    document.removeEventListener('touchstart', unlockAudio);
+    document.removeEventListener('keydown', unlockAudio);
+  };
+  document.addEventListener('click', unlockAudio);
+  document.addEventListener('touchstart', unlockAudio);
+  document.addEventListener('keydown', unlockAudio);
+
+  // 恢复本地数据
+  try {
+    const saved = localStorage.getItem(LS_KEY);
+    if (saved) {
+      fullData = parseData(saved);
+      textarea.value = saved;
+      if (fullData.length) {
+        renderAll(fullData);
+        rewriteTextareaDesc();
+      }
+    }
+  } catch (e) {}
+
+  // 输入框事件
+  textarea.addEventListener('input', () => {
+    userDirty = true;
+    renderColoredDisplay();
+    syncTextareaEdits();
+    renderAll(fullData);
+    schedulePersistTextarea();
+  });
+
+  textarea.addEventListener('blur', () => {
+    const raw = textarea.value;
+    if (!raw) return;
+    const lines = raw.split('\n').map(line => {
+      const trimmed = line.trim();
+      if (!trimmed) return line;
+      const parts = trimmed.split(/\s+/);
+      if (parts.length < 2) return line;
+      const issue = parts[0].replace(/\D/g, '');
+      const nums = parts.slice(1).join('').replace(/\D/g, '');
+      if (issue && nums.length === 10) {
+        return issue + SEPARATOR + nums.split('').join(NUM_SEPARATOR);
+      }
+      return line;
+    });
+    const formatted = lines.join('\n');
+    if (formatted !== raw) {
+      textarea.value = formatted;
+      renderColoredDisplay();
+      syncTextareaEdits();
+      renderAll(fullData);
+      persistFullData();
+    }
+  });
+
+  textarea.addEventListener('scroll', () => {
+    if (display) {
+      display.scrollTop = textarea.scrollTop;
+      display.scrollLeft = textarea.scrollLeft;
+    }
+  });
+
+  // 遗漏统计位置选择（单选）
+  const missPosGroup = document.getElementById('missPosGroup');
+  if (missPosGroup) {
+    missPosGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('.ref-btn');
+      if (!btn) return;
+      currentSelectedPos = parseInt(btn.dataset.pos, 10);
+      renderAll(fullData);
+    });
+  }
+
+  // 遗漏统计数字选择（多选）
+  const missDigitGroup = document.getElementById('missDigitGroup');
+  if (missDigitGroup) {
+    missDigitGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('.ref-btn');
+      if (!btn) return;
+      
+      btn.classList.toggle('active');
+      
+      const activeCount = missDigitGroup.querySelectorAll('.ref-btn.active').length;
+      if (activeCount === 0) {
+        btn.classList.add('active');
+      }
+      
+      renderAll(fullData);
+    });
+  }
+
+  // 自动刷新事件
+  const autoChk = document.getElementById('autoFetchEnabled');
+  if (autoChk) {
+    autoChk.addEventListener('change', function () {
+      if (this.checked) startAutoFetch();
+      else { stopAutoFetch(); setFetchStatus('自动刷新已关闭'); }
+    });
+  }
+
+  const intervalSel = document.getElementById('fetchInterval');
+  if (intervalSel) {
+    intervalSel.addEventListener('change', () => {
+      if (document.getElementById('autoFetchEnabled')?.checked) startAutoFetch();
+    });
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    const chk = document.getElementById('autoFetchEnabled');
+    if (document.hidden) {
+      stopAutoFetch();
+      setFetchStatus('页面已隐藏，自动刷新暂停');
+    } else if (chk && chk.checked) {
+      startAutoFetch();
+      fetchLatest(false);
+    }
+  });
+
+  // 初始获取
+  setTimeout(() => {
+    fetchLatest(false);
+    startAutoFetch();
+  }, 800);
+});
+</script>
+</body>
+</html>
