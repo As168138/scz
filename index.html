@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4码打狗法 - 组合遗漏统计</title>
+<title>SC打公主遗漏统计法</title>
 <link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -17,7 +17,6 @@
   .card-title .live-dot { width: 8px; height: 8px; background: #ef4444; border-radius: 50%; margin-left: 4px; animation: pulse 1.4s infinite; }
   @keyframes pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:.35;transform:scale(.8);} }
   
-  /* 开奖直播与提示 */
   .live-box { background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
   .live-box iframe { display: block; width: 100%; border: 0; background: #fff; }
   .live-note { font-size: 12px; color: #64748b; margin-top: 8px; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
@@ -35,13 +34,11 @@
   .fd-size-btn:hover { background: #e2e8f0; }
   .fd-size-btn.active { background: #2563eb; color: #fff; box-shadow: 0 1px 2px rgba(37,99,235,.4); }
 
-  /* 调整左右比例，右侧固定宽度给走势图，拉伸对齐 */
   .data-grid { display: grid; grid-template-columns: minmax(0,1fr) 460px; gap: 16px; align-items: stretch; }
   @media (max-width: 960px) { .data-grid { grid-template-columns: 1fr; } }
   .data-left { display: flex; flex-direction: column; min-width: 0; }
   .data-right { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
-  /* 左侧开奖数据框改为 flex:1，自动撑满高度 */
   .input-wrapper { position: relative; flex: 1; min-height: 400px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; transition: border-color .15s, background .15s; overflow: hidden; --fd-font-scale: 1; }
   .input-wrapper:focus-within { border-color: #2563eb; background: #fff; }
   .input-wrapper .colored-display { position: absolute; inset: 0; z-index: 1; padding: 16px 18px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: calc(18px * var(--fd-font-scale, 1)); line-height: 2.0; color: #1f2937; white-space: pre; overflow: hidden; pointer-events: none; user-select: none; }
@@ -64,7 +61,6 @@
   .sound-toggle { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
   .sound-toggle input { cursor: pointer; }
 
-  /* 右侧紧凑卡片 */
   .mini-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
   .mini-card-title { font-size: 13px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: space-between;}
   .mini-card-title-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -93,17 +89,21 @@
   .trend-limit-btn:hover { background: #e2e8f0; border-color: #94a3b8; }
   .trend-limit-btn.all-on { background: #2563eb; border-color: #2563eb; color: #fff; }
 
-  /* 位置按钮及状态样式 */
   .ref-group { display: flex; flex-wrap: wrap; gap: 6px; background: #f1f5f9; padding: 6px; border-radius: 10px; }
-  .ref-btn { background: transparent; border: none; padding: 6px 10px; border-radius: 7px; font-size: 13px; color: #475569; cursor: pointer; transition: .15s; font-family: inherit; font-weight: 500; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 54px; }
+  .ref-btn { background: transparent; border: 1px solid transparent; padding: 6px 8px; border-radius: 7px; font-size: 13px; color: #475569; cursor: pointer; transition: all .15s ease; font-family: inherit; font-weight: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 58px; }
   .ref-btn:hover { background: #e2e8f0; }
-  .ref-btn.active { background: #e2e8f0; color: #0f172a; font-weight: 700; box-shadow: inset 0 1px 3px rgba(0,0,0,0.05); }
-  .ref-name { font-size: 13px; line-height: 1.2; }
   
-  .ref-status { font-size: 11px; line-height: 1.2; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
-  .status-hit { background: #d1fae5; color: #059669; }
-  .status-miss { background: #fee2e2; color: #dc2626; }
-  .status-empty { background: transparent; color: transparent; padding: 2px 0; }
+  .ref-btn.active { 
+    background: #3b82f6;
+    color: #ffffff;
+    font-weight: 700; 
+    border-color: #2563eb;
+    box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
+  }
+  .ref-btn.active .ref-name { color: #ffffff; }
+  .ref-btn.active .ref-rate { color: #bfdbfe; }
+
+  .ref-rate { font-size: 12px; color: #64748b; font-weight: 500; line-height: 1.2; }
 
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 16px; }
   .stat { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 11px; padding: 12px 14px; }
@@ -129,15 +129,19 @@
   .auto-btn { padding: 6px 14px; border-radius: 7px; font-weight: 600; cursor: pointer; font-size: 13px; transition: 0.15s; }
   .auto-btn:hover { opacity: 0.8; }
   .btn-stable { border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; }
+
+  .all-pos-table th, .all-pos-table td { padding: 4px 2px; border: 1px solid #e2e8f0; }
+  
+  .num-input { width: 64px; padding: 2px 6px; border-radius: 4px; border: 1px solid #cbd5e1; font-size: 12px; outline: none; background: #f8fafc; font-family: inherit; }
+  .num-input:focus { border-color: #2563eb; background: #fff; }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <h1>4码打狗法 - 组合遗漏统计</h1>
-  <div class="sub">数据源：api68 · 实时直播 + 自动获取 · 任意位置任意号码组合的遗漏分析</div>
+  <h1>SC打公主遗漏统计法</h1>
+  <div class="sub">数据源：api68 · 实时直播 + 自动获取</div>
 
-  <!-- 开奖直播 -->
   <div class="card">
     <div class="card-title">开奖直播 <span class="live-dot"></span></div>
     <div class="live-box">
@@ -151,7 +155,6 @@
     </div>
   </div>
 
-  <!-- 开奖数据 -->
   <div class="card">
     <div class="card-title">
       开奖数据 <span style="font-size:12px; color:#1d4ed8; background:#dbeafe; border-radius:20px; padding:2px 10px; margin-left:6px;">降序排列 · 最新在上</span>
@@ -167,7 +170,6 @@
     </div>
 
     <div class="data-grid">
-      <!-- 左侧输入区 -->
       <div class="data-left">
         <div class="input-wrapper" id="inputWrapper">
           <div class="colored-display" id="coloredDisplay"></div>
@@ -176,7 +178,6 @@
         </div>
       </div>
 
-      <!-- 右侧工具栏及走势图 -->
       <div class="data-right">
         <div class="auto-fetch-bar">
           <span class="af-title">🔄 自动获取</span>
@@ -209,7 +210,6 @@
           <span class="fetch-status" id="fetchStatus">—</span>
         </div>
 
-        <!-- 投注中错图 -->
         <div class="mini-card">
           <div class="mini-card-title">
             <div class="mini-card-title-left">
@@ -222,7 +222,6 @@
           </div>
         </div>
 
-        <!-- 大小走势 -->
         <div class="mini-card">
           <div class="mini-card-title">
             <div class="mini-card-title-left">
@@ -250,7 +249,6 @@
           </div>
         </div>
 
-        <!-- 单双走势 -->
         <div class="mini-card">
           <div class="mini-card-title">
             <div class="mini-card-title-left">
@@ -282,11 +280,9 @@
     </div>
   </div>
 
-  <!-- 组合遗漏统计 -->
   <div class="card">
-    <div class="card-title">组合遗漏统计</div>
+    <div class="card-title">遗漏统计</div>
 
-    <!-- 期号/期数范围 -->
     <div class="range-bar">
       <span style="font-size:13px; color:#475569; font-weight:600; white-space:nowrap;">统计范围：</span>
       <label style="display:flex; align-items:center; gap:4px; font-size:13px; color:#475569;">
@@ -302,7 +298,6 @@
     </div>
     
     <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
-      <!-- 选择位置 + 自动寻找 -->
       <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
         <span style="font-size:13px; color:#475569; font-weight:600; padding-top: 8px; white-space:nowrap;">选择位置：</span>
         <div style="flex:1; display: flex; align-items: stretch; gap: 8px; min-width: 0;">
@@ -311,7 +306,6 @@
         </div>
       </div>
       
-      <!-- 选择号码 -->
       <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
         <span style="font-size:13px; color:#475569; font-weight:600; padding-top: 8px; white-space:nowrap;">选择号码：</span>
         <div class="ref-group" id="missDigitGroup" style="flex:1; align-items: center;">
@@ -332,8 +326,55 @@
       </div>
     </div>
 
-    <!-- 结果展示区 -->
     <div id="missResultBox" class="stats"></div>
+
+    <div class="mini-card" style="margin-top: 16px; border: 1px solid #e2e8f0;">
+      <div class="mini-card-title">
+        <div class="mini-card-title-left">
+          <span>📊 推荐5/6码 滚动历史回测</span>
+          <span style="font-size:12px; color:#64748b; font-weight:normal;">（每期开奖前基于历史数据动态推荐，并统计当期命中情况）</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <label style="font-size:12px; color:#475569; display:flex; align-items:center; gap:6px;">显示期数
+            <input type="number" id="backtestLimitInput" min="0" value="20" class="num-input" title="输入 0 表示全部">
+            <span style="font-size:11px; color:#94a3b8;">0=全部</span>
+          </label>
+          <button class="btn-toggle" id="backtestToggleBtn" onclick="toggleBacktestPanel()">隐藏</button>
+        </div>
+      </div>
+      <div class="trend-scroll" id="recommendTableContainer" style="max-height: 380px; overflow-y: auto; background: #fff;">
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 16px;">
+      
+      <div class="mini-card">
+        <div class="mini-card-title">
+          <div class="mini-card-title-left">
+            <span>🎯 全位置推荐5码 中错明细</span>
+            <span style="font-size:12px; color:#64748b; font-weight:normal;">（推荐5码，即杀5码）</span>
+          </div>
+          <button class="btn-toggle" onclick="toggleAllPosPanel(5)">展开</button>
+        </div>
+        <div class="trend-scroll" id="allPosContainer-5" style="max-height: 420px; overflow-y: auto; background: #fff; display: none;">
+          <div style="text-align:center;color:#64748b;padding:20px;">点击“展开”加载数据</div>
+        </div>
+      </div>
+
+      <div class="mini-card">
+        <div class="mini-card-title">
+          <div class="mini-card-title-left">
+            <span>🎯 全位置推荐6码 中错明细</span>
+            <span style="font-size:12px; color:#64748b; font-weight:normal;">（推荐6码，即杀4码）</span>
+          </div>
+          <button class="btn-toggle" onclick="toggleAllPosPanel(6)">展开</button>
+        </div>
+        <div class="trend-scroll" id="allPosContainer-6" style="max-height: 420px; overflow-y: auto; background: #fff; display: none;">
+          <div style="text-align:center;color:#64748b;padding:20px;">点击“展开”加载数据</div>
+        </div>
+      </div>
+
+    </div>
   </div>
 
 </div>
@@ -356,6 +397,8 @@ const BALL_STYLES = {
 const SEPARATOR = ' ';
 const NUM_SEPARATOR = ' ';
 
+const COMBO_SIZES = [5, 6];
+
 const LS_KEY = 'pk10_input_v1';
 const SOUND_KEY = 'pk10_sound_enabled';
 const HISTORY_PAGES_KEY = 'pk10_history_pages_v1';
@@ -371,6 +414,7 @@ const TREND_POS_AUTO_KEY = 'pk10_trend_pos_auto_v1';
 const PARITY_TREND_LIMIT_KEY = 'pk10_parity_trend_limit_v1';
 const PARITY_TREND_POS_KEY = 'pk10_parity_trend_pos_v1';
 const PARITY_TREND_POS_AUTO_KEY = 'pk10_parity_trend_pos_auto_v1';
+const BACKTEST_LIMIT_KEY = 'pk10_backtest_limit_v1';
 
 let autoFetchTimer = null;
 let fetching = false;
@@ -391,6 +435,40 @@ let trendPosAuto = true;
 let parityTrendLimit = 50;
 let parityTrendPos = 1;
 let parityTrendPosAuto = true;
+let backtestLimit = 20;
+
+let allPosCache = {}; 
+let allPosPanelState = { 5: false, 6: false }; 
+let backtestPanelVisible = true;
+
+/* ================= 算法级位运算优化 (Bitmask) ================= */
+const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const COMBOS_5 = [];
+const COMBOS_6 = [];
+
+(function buildCombos() {
+  function getCombinations(arr, k) {
+    if (k === 0) return [[]];
+    if (arr.length < k) return [];
+    const [first, ...rest] = arr;
+    const withFirst = getCombinations(rest, k - 1).map(comb => [first, ...comb]);
+    const withoutFirst = getCombinations(rest, k);
+    return [...withFirst, ...withoutFirst];
+  }
+  const c5 = getCombinations(DIGITS, 5);
+  c5.forEach(arr => {
+    let mask = 0;
+    arr.forEach(n => mask |= (1 << (n - 1)));
+    COMBOS_5.push({ mask, arr: arr.map(n => n === 10 ? '0' : String(n)) });
+  });
+  
+  const c6 = getCombinations(DIGITS, 6);
+  c6.forEach(arr => {
+    let mask = 0;
+    arr.forEach(n => mask |= (1 << (n - 1)));
+    COMBOS_6.push({ mask, arr: arr.map(n => n === 10 ? '0' : String(n)) });
+  });
+})();
 
 /* ================= Toast ================= */
 function showToast(msg) {
@@ -500,7 +578,7 @@ function setFdScale(scale) {
   applyFdScale();
 }
 
-/* ================= 数据抓取（融合 SC2101 代理池方案） ================= */
+/* ================= 数据抓取 ================= */
 const PROXY_URLS = [
   'https://api.codetabs.com/v1/proxy?quest=',
   'https://cors.isomorphic-git.org/',
@@ -646,6 +724,7 @@ async function fetchLatest(isManual = false) {
     setFetchStatus(`✓ 新增 ${newCount} 期（最新 ${latestIssue}，共 ${fullData.length} 期）`);
 
     if (isManual || !userDirty) rewriteTextareaDesc();
+    allPosCache = {}; // 清理缓存
     renderAll(fullData);
     notifyNewData();
     if (isManual) userDirty = false;
@@ -733,6 +812,7 @@ async function fetchHistory(pages = 2, isManual = false) {
       : `拉取成功：新增 ${newCount} 条，共 ${fullData.length} 期`);
     const shouldRewrite = isManual || !userDirty;
     if (shouldRewrite) rewriteTextareaDesc();
+    allPosCache = {};
     renderAll(fullData);
     if (newCount > 0 && isManual) notifyNewData();
     if (isManual) userDirty = false;
@@ -758,7 +838,6 @@ function stopAutoFetch() {
   if (autoFetchTimer) { clearInterval(autoFetchTimer); autoFetchTimer = null; }
 }
 
-/* ===== 修复：清空时同步暂停自动刷新，防止被回填 ===== */
 function clearAllData() {
   if (!confirm('⚠️ 确定要清空所有开奖数据吗？\n这会清除输入框、本地缓存、并重置所有统计和走势图，同时暂停自动刷新。')) return;
 
@@ -768,6 +847,7 @@ function clearAllData() {
 
   fullData = [];
   filteredData = [];
+  allPosCache = {};
   try { localStorage.removeItem(LS_KEY); } catch (e) {}
   
   const ta = document.getElementById('input');
@@ -887,8 +967,8 @@ function renderColoredDisplay() {
   display.scrollLeft = textarea.scrollLeft;
 }
 
-/* ================= 组合遗漏统计核心逻辑 ================= */
-function computeComboMiss(data, targetPos, digitsSet) {
+/* ================= 遗漏统计核心逻辑 (基于 Bitmask) ================= */
+function computeComboMiss(data, targetPos, mask) {
   let currentMiss = 0;
   let maxMiss = 0;
   let maxMissStart = -1;
@@ -899,7 +979,8 @@ function computeComboMiss(data, targetPos, digitsSet) {
 
   for (let i = 0; i < data.length; i++) {
     const num = data[i].nums[targetPos - 1];
-    if (digitsSet.has(num)) {
+    const numVal = num === '0' ? 10 : parseInt(num, 10);
+    if ((mask & (1 << (numVal - 1))) !== 0) {
       hitCount++;
       if (currentMiss > maxMiss) {
         maxMiss = currentMiss;
@@ -943,47 +1024,51 @@ function computeComboMiss(data, targetPos, digitsSet) {
   return { currentMiss, maxMiss, avgMiss, maxMissRange, hitCount, totalPeriods };
 }
 
-function updatePositionStatus(data, digitsSet) {
+function updatePositionStatus(data) {
   const missPosGroup = document.getElementById('missPosGroup');
   if (!missPosGroup) return;
 
   const activePos = currentSelectedPos;
-  let html = '';
   
-  for (let p = 1; p <= 10; p++) {
-    let streakType = null;
-    let count = 0;
+  // 获取当前选中的号码（仅用于计算命中率）
+  const activeBtns = document.querySelectorAll('#missDigitGroup .ref-btn.active');
+  let digits = Array.from(activeBtns).map(b => b.dataset.digit);
+  if (digits.length === 0) digits = ['1'];
+  
+  let hitMask = 0;
+  digits.forEach(d => {
+    const v = d === '0' ? 10 : parseInt(d, 10);
+    hitMask |= (1 << (v - 1));
+  });
 
-    if (data && data.length > 0) {
-      for (let i = data.length - 1; i >= 0; i--) {
-        const num = data[i].nums[p - 1];
-        const isHit = digitsSet.has(num);
-        
-        if (streakType === null) {
-          streakType = isHit ? 'hit' : 'miss';
-          count = 1;
-        } else if ((streakType === 'hit' && isHit) || (streakType === 'miss' && !isHit)) {
-          count++;
-        } else {
-          break;
+  const BACKTEST_N = backtestLimit === 'all' ? fullData.length : backtestLimit;
+  const sampleData = fullData.slice(-BACKTEST_N);
+  const totalSamples = sampleData.length;
+
+  // 预计算每个位置在样本里的命中数
+  const posHitCounts = new Array(11).fill(0);
+  if (totalSamples > 0) {
+    for (let i = 0; i < totalSamples; i++) {
+      const nums = sampleData[i].nums;
+      for (let p = 1; p <= 10; p++) {
+        const numVal = nums[p - 1] === '0' ? 10 : parseInt(nums[p - 1], 10);
+        if ((hitMask & (1 << (numVal - 1))) !== 0) {
+          posHitCounts[p]++;
         }
       }
     }
+  }
 
-    let statusHtml = '';
-    if (streakType === 'hit') {
-      statusHtml = `<span class="ref-status status-hit">连中${count}</span>`;
-    } else if (streakType === 'miss') {
-      statusHtml = `<span class="ref-status status-miss">连错${count}</span>`;
-    } else {
-      statusHtml = `<span class="ref-status status-empty">-</span>`;
-    }
+  let html = '';
+  
+  for (let p = 1; p <= 10; p++) {
+    const rate = totalSamples > 0 ? ((posHitCounts[p] / totalSamples) * 100).toFixed(1) : '0.0';
 
     const isActive = (p === activePos) ? 'active' : '';
     html += `
       <button class="ref-btn ${isActive}" data-pos="${p}">
         <span class="ref-name">第${p}位</span>
-        ${statusHtml}
+        <span class="ref-rate">命中率 ${rate}%</span>
       </button>
     `;
   }
@@ -1035,34 +1120,19 @@ function resetIssueRange() {
 }
 
 /* ================= 自动寻找历史最大连错最少的组合 ================= */
-function getCombinations(arr, k) {
-  if (k === 0) return [[]];
-  if (arr.length < k) return [];
-  const [first, ...rest] = arr;
-  const withFirst = getCombinations(rest, k - 1).map(comb => [first, ...comb]);
-  const withoutFirst = getCombinations(rest, k);
-  return [...withFirst, ...withoutFirst];
-}
-
-function autoFindMinMissCombo(count = 5) {
-  if (!filteredData || filteredData.length === 0) {
-    showToast('暂无数据，请先输入或获取开奖数据');
-    return;
-  }
-  
-  const targetPos = currentSelectedPos;
-  const digits = ['1','2','3','4','5','6','7','8','9','0'];
-  const allCombos = getCombinations(digits, count);
+function getBestCombo(data, pos, count) {
+  if (!data || data.length === 0) return [];
+  const combos = count === 5 ? COMBOS_5 : COMBOS_6;
   let bestCombo = [];
   let bestStats = null;
-  
-  for (const combo of allCombos) {
-    const set = new Set(combo);
-    const stats = computeComboMiss(filteredData, targetPos, set);
-    
+
+  for (let i = 0; i < combos.length; i++) {
+    const { mask, arr } = combos[i];
+    const stats = computeComboMiss(data, pos, mask);
+
     if (!bestStats) {
       bestStats = stats;
-      bestCombo = combo;
+      bestCombo = arr;
     } else {
       let isBetter = false;
       if (stats.maxMiss < bestStats.maxMiss) isBetter = true;
@@ -1074,17 +1144,40 @@ function autoFindMinMissCombo(count = 5) {
       }
       if (isBetter) {
         bestStats = stats;
-        bestCombo = combo;
+        bestCombo = arr;
       }
     }
   }
+  return bestCombo;
+}
+
+function autoFindMinMissCombo(count = 5) {
+  if (!filteredData || filteredData.length === 0) {
+    showToast('暂无数据，请先输入或获取开奖数据');
+    return;
+  }
+  
+  const targetPos = currentSelectedPos;
+  
+  const SAMPLE_LIMIT = 100;
+  const currentHistoryData = fullData.slice(Math.max(0, fullData.length - SAMPLE_LIMIT));
+  
+  const bestCombo = getBestCombo(currentHistoryData, targetPos, count);
+  
+  let mask = 0;
+  bestCombo.forEach(d => {
+    const v = d === '0' ? 10 : parseInt(d, 10);
+    mask |= (1 << (v - 1));
+  });
+  
+  const bestStats = computeComboMiss(currentHistoryData, targetPos, mask);
   
   const missDigitGroup = document.getElementById('missDigitGroup');
   missDigitGroup.querySelectorAll('.ref-btn').forEach(b => {
     b.classList.toggle('active', bestCombo.includes(b.dataset.digit));
   });
   
-  renderMissStats(filteredData);
+  renderAll(fullData);
   
   const comboStr = bestCombo.map(d => d === '0' ? '10' : d).join(', ');
   showToast(`找到历史连错最少的${count}码组合：${comboStr}，最大遗漏 ${bestStats.maxMiss} 期`);
@@ -1105,16 +1198,20 @@ function renderMissStats(data) {
     if (btn1) btn1.classList.add('active');
   }
   
-  const digitSet = new Set(digits);
+  let mask = 0;
+  digits.forEach(d => {
+    const v = d === '0' ? 10 : parseInt(d, 10);
+    mask |= (1 << (v - 1));
+  });
 
-  updatePositionStatus(data, digitSet);
+  updatePositionStatus(data);
 
   if (!data || data.length === 0) {
     box.innerHTML = '<div style="text-align:center;color:#64748b;padding:20px;width:100%;grid-column: 1 / -1;">暂无数据，请先输入或获取开奖数据</div>';
     return;
   }
 
-  const stats = computeComboMiss(data, targetPos, digitSet);
+  const stats = computeComboMiss(data, targetPos, mask);
 
   box.innerHTML = `
     <div class="stat">
@@ -1140,6 +1237,299 @@ function renderMissStats(data) {
   `;
 }
 
+function toggleBacktestPanel() {
+  backtestPanelVisible = !backtestPanelVisible;
+  const box = document.getElementById('recommendTableContainer');
+  const btn = document.getElementById('backtestToggleBtn');
+  if (backtestPanelVisible) {
+    box.style.display = 'block';
+    btn.textContent = '隐藏';
+    renderRecommendationTable(filteredData);
+  } else {
+    box.style.display = 'none';
+    btn.textContent = '展开';
+  }
+}
+
+/* ================= 滚动历史回测表（单位置，5/6码） ================= */
+function renderRecommendationTable(data) {
+  const box = document.getElementById('recommendTableContainer');
+  if (!box) return;
+  
+  if (!backtestPanelVisible) return;
+
+  if (!data || data.length < 5) {
+    box.innerHTML = '<div style="text-align:center;color:#64748b;padding:20px;">暂无足够数据，无法生成推荐统计</div>';
+    return;
+  }
+
+  const pos = currentSelectedPos;
+  const posNames = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  const posName = posNames[pos - 1] || pos;
+
+  function formatCombo(comboStr) {
+    return comboStr;
+  }
+
+  function comboToStr(combo) {
+    return combo.map(d => d === '0' ? '10' : d).join(', ');
+  }
+
+  const SAMPLE_LIMIT = 100;
+  
+  const currentHistoryData = fullData.slice(Math.max(0, fullData.length - SAMPLE_LIMIT));
+  const currentCombos = {};
+  COMBO_SIZES.forEach(k => {
+    currentCombos[k] = comboToStr(getBestCombo(currentHistoryData, pos, k));
+  });
+
+  // 保护机制：若设为全部，限制最大显示 200 期防止浏览器卡死
+  let BACKTEST_N = backtestLimit === 'all' ? data.length : backtestLimit; 
+  if (BACKTEST_N > 200) BACKTEST_N = 200; 
+  const startIndex = Math.max(0, data.length - BACKTEST_N);
+  let results = [];
+  
+  for (let i = startIndex; i < data.length; i++) {
+    const targetIssue = data[i];
+    
+    const fullIndex = fullData.findIndex(r => r.issue === targetIssue.issue);
+    if (fullIndex === -1) continue;
+    
+    const historyStart = Math.max(0, fullIndex - SAMPLE_LIMIT);
+    const historyData = fullData.slice(historyStart, fullIndex);
+    
+    if (historyData.length < 5) continue;
+    
+    const num = targetIssue.nums[pos - 1];
+    const row = {
+      issue: targetIssue.issue,
+      num: num === '0' ? '10' : num,
+      combos: {},
+      hits: {}
+    };
+
+    COMBO_SIZES.forEach(k => {
+      const combo = getBestCombo(historyData, pos, k);
+      row.combos[k] = comboToStr(combo);
+      row.hits[k] = new Set(combo).has(num);
+    });
+    
+    results.push(row);
+  }
+  
+  results.reverse();
+
+  const thStyle = 'padding:8px; border:1px solid #e2e8f0; background:#f1f5f9;';
+  const tdStyle = 'padding:6px; border:1px solid #e2e8f0;';
+
+  let html = `<table style="width:100%; border-collapse:collapse; font-size:13px; text-align:center; white-space:nowrap;">
+    <thead style="position: sticky; top: 0; z-index: 10; box-shadow: inset 0 -1px 0 #e2e8f0;">
+      <tr style="background:#f1f5f9; color:#475569;">
+        <th style="${thStyle}">期号</th>
+        <th style="${thStyle} color:#1d4ed8;">第${posName}位号码</th>`;
+
+  COMBO_SIZES.forEach(k => {
+    html += `<th style="${thStyle}">推荐${k}码</th>
+             <th style="${thStyle}">${k}码中错</th>`;
+  });
+
+  html += `</tr></thead><tbody>`;
+
+  html += `<tr style="background-color: #fffbeb;">
+      <td style="${tdStyle} font-family:monospace; color:#b45309; font-weight:bold;">下一期</td>
+      <td style="${tdStyle} color:#94a3b8;">—</td>`;
+  COMBO_SIZES.forEach(k => {
+    html += `<td style="${tdStyle} color:#b45309; font-size:11px;">${formatCombo(currentCombos[k])}</td>
+             <td style="${tdStyle} color:#94a3b8;">待开</td>`;
+  });
+  html += `</tr>`;
+
+  results.forEach(r => {
+    html += `<tr>
+      <td style="${tdStyle} font-family:monospace;">${r.issue}</td>
+      <td style="${tdStyle} font-weight:bold; color:#1d4ed8;">${r.num}</td>`;
+    COMBO_SIZES.forEach(k => {
+      const hit = r.hits[k];
+      html += `<td style="${tdStyle} color:#1f2937;">${formatCombo(r.combos[k])}</td>
+               <td style="${tdStyle} color:${hit ? '#10b981' : '#ef4444'}; font-weight:bold;">${hit ? '中' : '错'}</td>`;
+    });
+    html += `</tr>`;
+  });
+
+  const hitRates = {};
+  COMBO_SIZES.forEach(k => {
+    const total = results.length;
+    const hits = results.filter(r => r.hits[k]).length;
+    hitRates[k] = total > 0 ? ((hits / total) * 100).toFixed(1) : '—';
+  });
+  html += `<tr style="background:#f0f9ff; font-weight:bold; color:#0369a1; position:sticky; bottom:0;">
+    <td colspan="2" style="${tdStyle}">命中率（共${results.length}期）</td>`;
+  COMBO_SIZES.forEach(k => {
+    html += `<td colspan="2" style="${tdStyle}">${hitRates[k]}${hitRates[k] === '—' ? '' : '%'}</td>`;
+  });
+  html += `</tr>`;
+
+  html += `</tbody></table>`;
+  box.innerHTML = html;
+}
+
+/* ================= 全位置推荐 中错明细（多面板） ================= */
+function computeAllPosRows(data, comboSize) {
+  // 安全防护：如果回测期数过大，截断为最多 200 期，防止浏览器超时卡死
+  let BACKTEST_N = backtestLimit === 'all' ? data.length : backtestLimit;
+  if (BACKTEST_N > 200) BACKTEST_N = 200;
+
+  const cacheKey = [
+    comboSize,
+    data.length,
+    data.length ? data[0].issue : '',
+    data.length ? data[data.length - 1].issue : '',
+    BACKTEST_N
+  ].join('|');
+  
+  if (allPosCache[cacheKey]) return allPosCache[cacheKey];
+
+  const SAMPLE_LIMIT = 100;
+  
+  const currentHistoryData = fullData.slice(Math.max(0, fullData.length - SAMPLE_LIMIT));
+  const current = {};
+  for (let p = 1; p <= 10; p++) {
+    current[p] = getBestCombo(currentHistoryData, p, comboSize);
+  }
+
+  const rows = [];
+  const startIndex = Math.max(0, data.length - BACKTEST_N);
+  
+  for (let i = startIndex; i < data.length; i++) {
+    const target = data[i];
+    const fullIndex = fullData.findIndex(r => r.issue === target.issue);
+    if (fullIndex === -1) continue;
+
+    const historyStart = Math.max(0, fullIndex - SAMPLE_LIMIT);
+    const historyData = fullData.slice(historyStart, fullIndex);
+    if (historyData.length < 5) continue;
+
+    const row = { issue: target.issue, combos: {}, hits: {} };
+    for (let p = 1; p <= 10; p++) {
+      const combo = getBestCombo(historyData, p, comboSize);
+      row.combos[p] = combo;
+      row.hits[p] = combo.includes(target.nums[p - 1]);
+    }
+    rows.push(row);
+  }
+  rows.reverse();
+
+  const value = { current, rows };
+  allPosCache[cacheKey] = value;
+  return value;
+}
+
+function renderAllPosTableForSize(data, comboSize) {
+  const box = document.getElementById(`allPosContainer-${comboSize}`);
+  if (!box) return;
+
+  if (!data || data.length < 5) {
+    box.innerHTML = '<div style="text-align:center;color:#64748b;padding:20px;">暂无足够数据，无法生成推荐统计</div>';
+    return;
+  }
+
+  const posNames = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+
+  function formatCombo(combo) {
+    if (!combo || combo.length === 0) return '';
+    return combo.map(d => d === '0' ? '10' : d).join(',');
+  }
+
+  const { current, rows } = computeAllPosRows(data, comboSize);
+
+  /* ===== 每个位置的命中率（显示在位置标题下方） ===== */
+  const expectedRate = comboSize * 10; // 5码=50% / 6码=60%
+  const posRateHtml = {};
+  for (let p = 1; p <= 10; p++) {
+    const total = rows.length;
+    const hits = total > 0 ? rows.filter(r => r.hits[p]).length : 0;
+    const rateNum = total > 0 ? (hits / total) * 100 : NaN;
+    const rateText = isNaN(rateNum) ? '—' : rateNum.toFixed(1) + '%';
+    let color = '#64748b';
+    if (!isNaN(rateNum)) {
+      color = rateNum >= expectedRate + 10 ? '#059669'
+            : rateNum <= expectedRate - 10 ? '#dc2626'
+            : '#0369a1';
+    }
+    posRateHtml[p] =
+      `<th colspan="2" style="padding:3px 2px; border:1px solid #e2e8f0; font-size:11px; font-weight:700; color:${color}; background:#f0f9ff; white-space:nowrap;" title="命中 ${hits}/${total} 期">命中率 ${rateText}</th>`;
+  }
+
+  const thStyle1 = 'padding:6px 2px; border:1px solid #e2e8f0; font-size:12px; background:#f1f5f9;';
+  const thStyle2 = 'padding:6px 2px; border:1px solid #e2e8f0; font-size:12px; background:#f8fafc;';
+  const tdStyle = 'padding:4px 2px; border:1px solid #e2e8f0;';
+
+  let html = `<table class="all-pos-table" style="width:100%; border-collapse:collapse; font-size:12px; text-align:center; white-space:nowrap;">
+    <thead style="position: sticky; top: 0; z-index: 10; box-shadow: inset 0 -1px 0 #e2e8f0;">
+      <tr style="background:#f1f5f9; color:#475569;">
+        <th style="${thStyle1}" rowspan="3">期号</th>`;
+  for (let p = 1; p <= 10; p++) {
+    html += `<th style="${thStyle1}" colspan="2">第${posNames[p - 1]}位</th>`;
+  }
+  html += `</tr><tr style="background:#f0f9ff;">`;
+  for (let p = 1; p <= 10; p++) {
+    html += posRateHtml[p];
+  }
+  html += `</tr><tr style="background:#f8fafc; color:#64748b;">`;
+  for (let p = 1; p <= 10; p++) {
+    html += `<th style="${thStyle2}">推荐码</th><th style="${thStyle2}">中错</th>`;
+  }
+  html += `</tr></thead><tbody>`;
+
+  // 下一期行
+  html += `<tr style="background:#fffbeb;">
+    <td style="${tdStyle} font-family:monospace; color:#b45309; font-weight:bold;">下一期</td>`;
+  for (let p = 1; p <= 10; p++) {
+    html += `<td style="${tdStyle}">${formatCombo(current[p] || [])}</td>
+             <td style="${tdStyle} color:#94a3b8;">待开</td>`;
+  }
+  html += `</tr>`;
+
+  // 历史回测行
+  rows.forEach(r => {
+    html += `<tr>
+      <td style="${tdStyle} font-family:monospace;">${r.issue}</td>`;
+    for (let p = 1; p <= 10; p++) {
+      const hit = r.hits[p];
+      html += `<td style="${tdStyle}">${formatCombo(r.combos[p] || [])}</td>
+               <td style="${tdStyle} font-weight:bold; color:${hit ? '#10b981' : '#ef4444'};">${hit ? '中' : '错'}</td>`;
+    }
+    html += `</tr>`;
+  });
+
+  html += `</tbody></table>`;
+  box.innerHTML = html;
+}
+
+function toggleAllPosPanel(size) {
+  allPosPanelState[size] = !allPosPanelState[size];
+  const box = document.getElementById(`allPosContainer-${size}`);
+  const btn = box.previousElementSibling.querySelector('.btn-toggle');
+  
+  if (allPosPanelState[size]) {
+    box.style.display = 'block';
+    btn.textContent = '隐藏';
+    // 强制重新渲染确保数据最新
+    renderAllPosTableForSize(filteredData, size);
+  } else {
+    box.style.display = 'none';
+    btn.textContent = '展开';
+  }
+}
+
+function renderAllPosPanels(data = filteredData) {
+  [5, 6].forEach(size => {
+    if (allPosPanelState[size]) {
+      renderAllPosTableForSize(data, size);
+    }
+  });
+}
+
 /* ================= 渲染：投注中错图 ================= */
 function renderHitMissTrend(data) {
   const cols = document.getElementById('hitMissTrendCols');
@@ -1154,7 +1544,12 @@ function renderHitMissTrend(data) {
   const activeBtns = document.querySelectorAll('#missDigitGroup .ref-btn.active');
   let digits = Array.from(activeBtns).map(b => b.dataset.digit);
   if (digits.length === 0) digits = ['1'];
-  const digitSet = new Set(digits);
+  
+  let mask = 0;
+  digits.forEach(d => {
+    const v = d === '0' ? 10 : parseInt(d, 10);
+    mask |= (1 << (v - 1));
+  });
 
   let arr = data;
   if (hitMissTrendLimit !== 'all') {
@@ -1165,7 +1560,8 @@ function renderHitMissTrend(data) {
   let currentGroup = null;
   arr.forEach(r => {
     const num = r.nums[targetPos - 1];
-    const isHit = digitSet.has(num);
+    const numVal = num === '0' ? 10 : parseInt(num, 10);
+    const isHit = (mask & (1 << (numVal - 1))) !== 0;
     if (!currentGroup || currentGroup.isHit !== isHit) {
       currentGroup = { isHit, count: 1 };
       groups.push(currentGroup);
@@ -1375,6 +1771,8 @@ function renderParityTrend(data) {
 function renderAll(data) {
   refreshFilteredData();
   renderMissStats(filteredData);
+  renderRecommendationTable(filteredData); 
+  renderAllPosPanels(filteredData);
   renderHitMissTrend(filteredData);
   renderTrend(filteredData);
   renderParityTrend(filteredData);
@@ -1385,7 +1783,6 @@ window.addEventListener('DOMContentLoaded', () => {
   const textarea = document.getElementById('input');
   const display = document.getElementById('coloredDisplay');
 
-  // 恢复声音设置
   const soundChk = document.getElementById('soundEnabled');
   if (soundChk) {
     try {
@@ -1396,7 +1793,6 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 恢复历史页数
   const historyPagesSel = document.getElementById('historyPages');
   if (historyPagesSel) {
     try {
@@ -1410,7 +1806,6 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 恢复备注、显示控制、字号设置
   try {
     const savedNote = localStorage.getItem(POS_NOTE_KEY);
     const noteInput = document.getElementById('posNoteInput');
@@ -1426,7 +1821,6 @@ window.addEventListener('DOMContentLoaded', () => {
   updateToggleButtonText();
   applyFdScale();
 
-  // 恢复走势图设置
   try {
     const savedHMLimit = localStorage.getItem(HIT_MISS_LIMIT_KEY);
     if (savedHMLimit) hitMissTrendLimit = savedHMLimit === 'all' ? 'all' : parseInt(savedHMLimit, 10);
@@ -1452,7 +1846,27 @@ window.addEventListener('DOMContentLoaded', () => {
   applyParityTrendLimitUI();
   applyParityTrendPosUI();
 
-  // 大小走势事件
+  const backtestInput = document.getElementById('backtestLimitInput');
+  if (backtestInput) {
+    try {
+      const savedLimit = localStorage.getItem(BACKTEST_LIMIT_KEY);
+      if (savedLimit) {
+        backtestLimit = savedLimit === 'all' ? 'all' : (parseInt(savedLimit, 10) || 20);
+      }
+    } catch (e) {}
+    backtestInput.value = backtestLimit === 'all' ? 0 : backtestLimit;
+
+    function updateBacktestLimit() {
+      const v = parseInt(backtestInput.value, 10);
+      backtestLimit = (isNaN(v) || v <= 0) ? 'all' : v;
+      try { localStorage.setItem(BACKTEST_LIMIT_KEY, String(backtestLimit)); } catch (e) {}
+      allPosCache = {};
+      if (fullData.length) renderAll(fullData);
+    }
+    backtestInput.addEventListener('change', updateBacktestLimit);
+    backtestInput.addEventListener('blur', updateBacktestLimit);
+  }
+
   document.getElementById('trendLimitBtn')?.addEventListener('click', toggleTrendLimit);
   document.getElementById('trendAutoBtn')?.addEventListener('click', () => {
     trendPosAuto = !trendPosAuto;
@@ -1466,7 +1880,6 @@ window.addEventListener('DOMContentLoaded', () => {
     setTrendPos(parseInt(btn.dataset.pos, 10));
   });
 
-  // 单双走势事件
   document.getElementById('parityTrendLimitBtn')?.addEventListener('click', toggleParityTrendLimit);
   document.getElementById('parityTrendAutoBtn')?.addEventListener('click', () => {
     parityTrendPosAuto = !parityTrendPosAuto;
@@ -1480,7 +1893,6 @@ window.addEventListener('DOMContentLoaded', () => {
     setParityTrendPos(parseInt(btn.dataset.pos, 10));
   });
 
-  // 解锁音频
   const unlockAudio = () => {
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1494,7 +1906,6 @@ window.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('touchstart', unlockAudio);
   document.addEventListener('keydown', unlockAudio);
 
-  // 恢复本地数据
   try {
     const saved = localStorage.getItem(LS_KEY);
     if (saved) {
@@ -1507,9 +1918,9 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   } catch (e) {}
 
-  // 输入框事件
   textarea.addEventListener('input', () => {
     userDirty = true;
+    allPosCache = {}; 
     renderColoredDisplay();
     syncTextareaEdits();
     renderAll(fullData);
@@ -1548,7 +1959,6 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 遗漏统计位置选择（单选）
   const missPosGroup = document.getElementById('missPosGroup');
   if (missPosGroup) {
     missPosGroup.addEventListener('click', (e) => {
@@ -1559,7 +1969,6 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 遗漏统计数字选择（多选）
   const missDigitGroup = document.getElementById('missDigitGroup');
   if (missDigitGroup) {
     missDigitGroup.addEventListener('click', (e) => {
@@ -1577,7 +1986,6 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 自动刷新事件
   const autoChk = document.getElementById('autoFetchEnabled');
   if (autoChk) {
     autoChk.addEventListener('change', function () {
@@ -1604,7 +2012,6 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 初始获取
   setTimeout(() => {
     fetchLatest(false);
     startAutoFetch();
